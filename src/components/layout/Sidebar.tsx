@@ -2,22 +2,16 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import iconCollapse from '../../assets/sidebar-collapse.png';
 import iconExpand from '../../assets/sidebar-expand.png';
-import dashOff from '../../assets/nav-dashboard.png';
-import dashOn from '../../assets/nav-dashboard-active.png';
-import histOff from '../../assets/nav-history.png';
-import histOn from '../../assets/nav-history-active.png';
-import mlOff from '../../assets/nav-ml.png';
-import mlOn from '../../assets/nav-ml-active.png';
-import setOff from '../../assets/nav-settings.png';
-import setOn from '../../assets/nav-settings-active.png';
+import { IconDashboard, IconHistory, IconModel, IconSensor, IconSettings } from './icons';
 import { useDashboard, type LinkState } from '../../data/store';
 import { useFreshness } from '../../hooks/useFreshness';
 
-const links = [
-  { to: '/', label: 'Dashboard', on: dashOn, off: dashOff },
-  { to: '/ml', label: 'Evaluasi ML', on: mlOn, off: mlOff },
-  { to: '/history', label: 'Histori', on: histOn, off: histOff },
-  { to: '/settings', label: 'Pengaturan', on: setOn, off: setOff },
+export const NAV_LINKS = [
+  { to: '/', label: 'Dashboard', icon: <IconDashboard /> },
+  { to: '/sensor', label: 'Sensor', icon: <IconSensor /> },
+  { to: '/ml', label: 'Evaluasi ML', icon: <IconModel /> },
+  { to: '/history', label: 'Histori', icon: <IconHistory /> },
+  { to: '/settings', label: 'Pengaturan', icon: <IconSettings /> },
 ];
 
 const KEY = 'smartwheel.sidebar.collapsed';
@@ -62,14 +56,10 @@ export default function Sidebar() {
         <img src={collapsed ? iconCollapse : iconExpand} alt="" />
       </button>
       <nav className="nav" aria-label="Menu utama">
-        {links.map((l) => (
+        {NAV_LINKS.map((l) => (
           <NavLink key={l.to} to={l.to} end title={l.label} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            {({ isActive }) => (
-              <>
-                <img src={isActive ? l.on : l.off} alt="" />
-                <span>{l.label}</span>
-              </>
-            )}
+            <span className="nav-icon">{l.icon}</span>
+            <span className="nav-label">{l.label}</span>
           </NavLink>
         ))}
       </nav>

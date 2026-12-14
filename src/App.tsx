@@ -4,6 +4,7 @@ import Topbar from './components/layout/Topbar';
 import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
 import MlEvalPage from './pages/MlEvalPage';
+import SensorPage from './pages/SensorPage';
 import SettingsPage from './pages/SettingsPage';
 
 export default function App() {
@@ -12,7 +13,8 @@ export default function App() {
       <Sidebar />
       <div className="main">
         <Routes>
-          <Route path="/" element={<><Topbar title="Dashboard Monitoring" /><DashboardPage /></>} />
+          <Route path="/" element={<><Topbar title="Dashboard Real-time" /><DashboardPage /></>} />
+          <Route path="/sensor" element={<><Topbar title="Sensor & Perangkat" /><SensorPage /></>} />
           <Route path="/ml" element={<><Topbar title="Evaluasi Model Machine Learning" /><MlEvalPage /></>} />
           <Route path="/history" element={<><Topbar title="Histori & Event" /><HistoryPage /></>} />
           <Route path="/settings" element={<><Topbar title="Pengaturan" /><SettingsPage /></>} />

@@ -1,8 +1,12 @@
+// Dashboard real-time: hanya yang dibutuhkan saat kursi dipakai.
+// Detail sensor mentah (encoder, IMU per sumbu, ToF kiri/kanan, info sistem) ada di halaman Sensor.
 import EventList from '../components/cards/EventList';
+import LimiterCard from '../components/cards/LimiterCard';
 import MovementCard from '../components/cards/MovementCard';
 import SensorPanel from '../components/cards/SensorPanel';
 import SimulatorCard from '../components/cards/SimulatorCard';
 import SurfaceCard from '../components/cards/SurfaceCard';
+import TrendCard from '../components/cards/TrendCard';
 import { useDashboard } from '../data/store';
 
 export default function DashboardPage() {
@@ -20,6 +24,10 @@ export default function DashboardPage() {
           </section>
         </div>
         <SensorPanel />
+      </div>
+      <div className="dash-row">
+        <LimiterCard />
+        <TrendCard />
       </div>
     </main>
   );

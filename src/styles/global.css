@@ -66,7 +66,8 @@ ul { padding: 0; list-style: none; }
   display: flex; align-items: center; gap: 8px; height: 39px; flex: none; padding-left: 5px; border-radius: 8px 0 0 8px;
   font-size: 13.9px; font-weight: 600; text-transform: uppercase; white-space: nowrap;
 }
-.nav-link img { width: 38px; height: 38px; flex: none; }
+.nav-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; }
+.nav-icon svg { width: 24px; height: 24px; }
 .nav-link:hover { background: rgba(248, 250, 252, 0.14); }
 .nav-link.active { background: var(--bg); color: var(--teal); box-shadow: var(--shadow-raised); }
 .device-summary {
@@ -79,7 +80,7 @@ ul { padding: 0; list-style: none; }
 .device-summary .chip { padding: 1px 7px; font-size: 9.5px; box-shadow: none; }
 .sidebar.collapsed { width: 62px; }
 .sidebar.collapsed .nav { padding-left: 8px; }
-.sidebar.collapsed .nav-link span { display: none; }
+.sidebar.collapsed .nav-label { display: none; }
 .sidebar.collapsed .sidebar-toggle { margin-left: 15px; }
 .sidebar.collapsed .device-summary { display: none; }
 
@@ -192,6 +193,28 @@ ul { padding: 0; list-style: none; }
 .tiles.model .tile { grid-column: span 2; padding: 14px; }
 .tiles.model .tile:last-child { grid-column: 2 / span 2; }
 .tiles.model .spark { height: 26px; margin-top: 8px; }
+
+.dash-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+.pwm-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 64px; align-items: center; gap: 10px; font-size: 12.5px; }
+.pwm-row > span { color: var(--muted); }
+.pwm-row b { text-align: right; font-weight: 600; }
+.pwm-row .bar { height: 10px; overflow: visible; }
+.pwm-row .bar .marker { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
+.limiter .kv { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.bad-text { color: var(--bad); font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.chip-btn { height: 26px; padding: 0 10px; border: 1.4px solid var(--teal); border-radius: 13px; background: var(--bg); color: var(--teal); font-size: 12px; font-weight: 500; }
+.chip-btn:hover { background: var(--teal-faint); }
+.chip-btn[aria-pressed='true'] { background: var(--teal); color: var(--bg); }
+.chart { width: 100%; min-width: 0; }
+.chart .empty { height: 100%; display: grid; place-items: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; flex: none; }
+.swatch.line { width: 14px; height: 3px; border-radius: 2px; }
+.swatch.band { width: 12px; height: 10px; border-radius: 3px; opacity: 0.45; }
+.big-num { font-size: 32px; font-weight: 700; color: var(--ink); }
+.note { font-size: 11.5px; color: var(--muted); }
 
 /* ---------- Panel rinci (dibuka sesuai kebutuhan) ---------- */
 .more > summary { cursor: pointer; width: fit-content; padding: 6px 4px; color: var(--teal); font-weight: 600; }
@@ -344,6 +367,7 @@ textarea.input:focus { height: 92px; }
 /* ---------- Layar kecil ---------- */
 @media (max-width: 1180px) {
   .dash { grid-template-columns: 300px minmax(0, 1fr); }
+  .dash-row { grid-template-columns: minmax(0, 1fr); }
   .tiles { gap: 8px 12px; }
   .sensors { padding-inline: 16px; }
   .sensors .card-head { margin-left: 0; }
@@ -358,7 +382,8 @@ textarea.input:focus { height: 92px; }
   .sidebar-toggle, .device-summary { display: none; }
   .nav, .sidebar.collapsed .nav { flex-direction: row; justify-content: space-around; gap: 4px; margin: 0; padding: 6px 8px; }
   .nav-link { padding: 0 6px; border-radius: 8px; gap: 4px; font-size: 11px; }
-  .nav-link img { width: 30px; height: 30px; }
+  .nav-icon { width: 30px; height: 30px; }
+  .nav-icon svg { width: 21px; height: 21px; }
   .topbar { position: static; flex-wrap: wrap; padding: 8px 14px; min-height: 0; }
   .content { padding: 8px 14px 16px; }
   .dash, .set-cols, .source-grid { grid-template-columns: minmax(0, 1fr); }
@@ -370,7 +395,7 @@ textarea.input:focus { height: 92px; }
   .log-table td:nth-child(n) { min-width: 0; }
 }
 @media (max-width: 560px) {
-  .nav-link:not(.active) span { display: none; }
+  .nav-link:not(.active) .nav-label { display: none; }
   .tiles, .tiles.model { grid-template-columns: minmax(0, 1fr); }
   .tiles.model .tile, .tiles.model .tile:last-child { grid-column: auto; }
   .ml-model dl { flex-direction: column; border: 0; }
