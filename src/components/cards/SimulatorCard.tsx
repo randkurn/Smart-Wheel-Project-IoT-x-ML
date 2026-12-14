@@ -1,7 +1,7 @@
-// Alat uji simulator: paksa jenis lintasan & putus data (uji tampilan STALE)
+// Alat uji simulator: paksa kelas jalan & hentikan data (uji tampilan offline)
 import { useState } from 'react';
 import { useSimulator } from '../../data';
-import type { TerrainClass } from '../../types/contract';
+import type { RoadClass } from '../../types/live';
 import Card from '../Card';
 
 export default function SimulatorCard() {
@@ -11,21 +11,21 @@ export default function SimulatorCard() {
   const c = sim.controls;
   const refresh = () => force((n) => n + 1);
   return (
-    <Card title="Kontrol Simulator" subtitle="Untuk menguji tampilan tanpa alat">
+    <Card title="Kontrol Simulator" subtitle="Data tiruan di browser. Kelas jalan hanya berubah saat kursi maju.">
       <div className="btn-row">
         <select
           className="btn"
-          aria-label="Jenis lintasan simulator"
-          value={c.terrainOverride ?? 'AUTO'}
-          onChange={(e) => { sim.setTerrain(e.target.value === 'AUTO' ? null : (e.target.value as TerrainClass)); refresh(); }}
+          aria-label="Permukaan jalan simulator"
+          value={c.roadOverride ?? 'AUTO'}
+          onChange={(e) => { sim.setRoad(e.target.value === 'AUTO' ? null : (e.target.value as RoadClass)); refresh(); }}
         >
-          <option value="AUTO">Lintasan: siklus otomatis</option>
-          <option value="NORMAL">Normal</option>
-          <option value="BERGELOMBANG">Bergelombang</option>
-          <option value="BERLUBANG">Berlubang</option>
+          <option value="AUTO">Permukaan: bergantian otomatis</option>
+          <option value="normal">Normal</option>
+          <option value="bergelombang">Bergelombang</option>
+          <option value="berlubang">Berlubang</option>
         </select>
         <button type="button" className={`btn${c.paused ? ' active' : ''}`} onClick={() => { sim.setPaused(!c.paused); refresh(); }}>
-          {c.paused ? 'Lanjutkan data' : 'Putus data'}
+          {c.paused ? 'Lanjutkan data' : 'Hentikan data'}
         </button>
       </div>
     </Card>

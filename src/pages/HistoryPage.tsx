@@ -1,8 +1,8 @@
-// SW-10 Histori — sementara dari event sesi berjalan; filter waktu/sesi menyusul (T26, Firebase)
+// Histori: event sesi berjalan (dibangun ulang di langkah histori ML per tanggal)
 import { useState } from 'react';
 import { useDashboard } from '../data/store';
-import { fmtEventTime } from '../format';
-import type { Severity } from '../types/contract';
+import { fmtClock } from '../format';
+import type { Severity } from '../types/live';
 
 const FILTERS: { id: Severity | 'all'; label: string }[] = [
   { id: 'all', label: 'Semua' },
@@ -36,8 +36,8 @@ export default function HistoryPage() {
               <thead className="sr-only"><tr><th>Waktu</th><th>Tingkat</th><th>Jenis</th><th>Keterangan</th></tr></thead>
               <tbody>
                 {list.map((e) => (
-                  <tr key={e.event_id}>
-                    <td>{fmtEventTime(e.timestamp_ms)}</td>
+                  <tr key={e.id}>
+                    <td>{fmtClock(e.t)}</td>
                     <td className={`sev ${e.severity}`}>{e.severity}</td>
                     <td>{e.type}</td>
                     <td>{e.message}</td>

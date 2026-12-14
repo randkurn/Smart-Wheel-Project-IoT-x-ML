@@ -1,18 +1,17 @@
-// Halaman Setting — sumber data, koneksi alat (MQTT), database (Firebase), dan cek koneksi.
+// Pengaturan: sumber data (Firebase / simulator), database Firebase, broker MQTT untuk kendali, dan cek koneksi.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { startDataSource } from '../data';
 import { testFirebase, testMqtt, type TestStep } from '../data/connectionTest';
-import { useDashboard } from '../data/store';
+import { useDashboard, type LinkState } from '../data/store';
 import { useFreshness } from '../hooks/useFreshness';
 import {
-  DEFAULT_SETTINGS, resetSettings, saveSettings, topics, useSettings,
+  cleanPath, DEFAULT_SETTINGS, resetSettings, saveSettings, topics, useSettings,
   type AppSettings, type DataSourceKind, type FirebaseSettings, type MqttSettings,
 } from '../settings';
 
 const SOURCES: { id: DataSourceKind; name: string; desc: string }[] = [
-  { id: 'simulator', name: 'Simulator', desc: 'Data tiruan di browser. Untuk pengembangan tanpa alat.' },
-  { id: 'mqtt', name: 'MQTT', desc: 'Subscribe ke broker lewat WebSocket. Paling real-time, untuk demo di jaringan lokal.' },
-  { id: 'firebase', name: 'Firebase', desc: 'Membaca data yang ditulis bridge ke Realtime Database. Bisa diakses dari mana saja.' },
+  { id: 'firebase', name: 'Firebase (alat asli)', desc: 'Membaca /wheelchair/live yang ditulis ESP32-S3 tiap 1 detik. Kendali dikirim lewat MQTT.' },
+  { id: 'simulator', name: 'Simulator', desc: 'Data tiruan di browser dengan skema yang sama. Untuk demo atau uji tampilan tanpa alat.' },
 ];
 
 function Field({ label, hint, note, children }: { label: string; hint?: string; note?: string; children: ReactNode }) {
@@ -60,24 +59,28 @@ function parseFirebaseSnippet(text: string): Partial<FirebaseSettings> {
   return out;
 }
 
+const LINK_TEXT: Record<LinkState, string> = { off: 'tidak dipakai', connecting: 'menyambung…', ok: 'terhubung', error: 'error' };
+const LINK_CHIP: Record<LinkState, string> = { off: '', connecting: 'warn', ok: 'ok', error: 'bad' };
+
 function ActiveStatus() {
-  const conn = useDashboard((s) => s.connection);
-  const { ageMs, dataStale, offline } = useFreshness();
-  const name = SOURCES.find((s) => s.id === conn.source)?.name ?? conn.source;
-  const linkUp = conn.source === 'simulator' ? true : conn.source === 'mqtt' ? conn.mqtt : conn.firebase;
-  const linkName = { simulator: 'Simulator', mqtt: 'Broker', firebase: 'Database' }[conn.source];
+  const source = useDashboard((s) => s.source);
+  const link = useDashboard((s) => s.link);
+  const { ageMs, online, hasData } = useFreshness();
+  const sim = source === 'simulator';
   return (
     <section className="card active-conn">
       <h2 className="set-title">Koneksi Aktif</h2>
-      <p>Status sumber data yang sedang dipakai dashboard</p>
+      <p>Status sumber data dan jalur kendali yang sedang dipakai</p>
       <div className="btn-row">
-        <span className="chip">{name}</span>
-        <span className={`chip ${linkUp ? 'ok' : 'bad'}`}>{linkName} {linkUp ? 'terhubung' : 'terputus'}</span>
-        <span className={`chip ${offline ? 'bad' : dataStale ? 'warn' : 'ok'}`}>
-          {ageMs == null ? 'Belum ada data' : `Data terakhir ${(Math.max(0, ageMs) / 1000).toFixed(1)} detik lalu`}
+        <span className="chip">{SOURCES.find((s) => s.id === source)?.name}</span>
+        {!sim && <span className={`chip ${LINK_CHIP[link.firebase]}`}>Firebase {LINK_TEXT[link.firebase]}</span>}
+        {!sim && <span className={`chip ${LINK_CHIP[link.mqtt]}`}>MQTT {LINK_TEXT[link.mqtt]}</span>}
+        <span className={`chip ${online ? 'ok' : hasData ? 'bad' : 'warn'}`}>
+          {online ? `ESP32-S3 online · ${((ageMs ?? 0) / 1000).toFixed(1)} s lalu` : hasData ? 'ESP32-S3 offline (uptime tidak berubah)' : 'Belum ada data'}
         </span>
       </div>
-      {conn.error && <div className="alert">{conn.error}</div>}
+      {!sim && link.firebaseError && <div className="alert">Firebase: {link.firebaseError}</div>}
+      {!sim && link.mqttError && <div className="alert">MQTT: {link.mqttError}</div>}
     </section>
   );
 }
@@ -97,7 +100,7 @@ export default function SettingsPage() {
 
   const setMqtt = (p: Partial<MqttSettings>) => setDraft((d) => ({ ...d, mqtt: { ...d.mqtt, ...p } }));
   const setFb = (p: Partial<FirebaseSettings>) => setDraft((d) => ({ ...d, firebase: { ...d.firebase, ...p } }));
-  const t = topics(draft.mqtt.topicPrefix || 'smartwheel');
+  const t = topics(draft.mqtt.topicPrefix || '…');
 
   const runMqtt = async () => {
     setRunning('mqtt'); setMqttRes(null);
@@ -138,17 +141,17 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
-        <label className="field inline" title="Harus sama dengan device_id yang dikirim ESP32 dan path di Firebase">
-          <span className="field-label">Device ID</span>
-          <input className="input" placeholder="Masukkan Device ID" value={draft.deviceId} onChange={(e) => setDraft((d) => ({ ...d, deviceId: e.target.value }))} />
-        </label>
       </section>
 
       <div className="set-cols">
         <section className="card">
-          <h2 className="set-title">Koneksi Alat · MQTT</h2>
-          <Field label="URL Broker (WebSocket)" hint="Browser hanya bisa MQTT lewat WebSocket, mis. ws://192.168.1.10:9001 atau wss://…:8884/mqtt">
-            <input className="input" placeholder="ws://192.168.1.10:9001" value={draft.mqtt.url} onChange={(e) => setMqtt({ url: e.target.value })} />
+          <h2 className="set-title">Kendali Alat · MQTT</h2>
+          <p className="set-note">Website hanya mengirim perintah (publish). Data tetap dibaca dari Firebase.</p>
+          <Field label="URL Broker (WebSocket)" hint="Plan A: wss://broker.emqx.io:8084/mqtt. Plan B Mosquitto lokal: ws://IP-LAPTOP:9001 (hanya bila website dibuka lewat http).">
+            <div className="input-row">
+              <input className="input" placeholder="wss://broker.emqx.io:8084/mqtt" value={draft.mqtt.url} onChange={(e) => setMqtt({ url: e.target.value })} />
+              <button type="button" className="btn pill-btn" onClick={() => setMqtt({ url: DEFAULT_SETTINGS.mqtt.url })}>Plan A</button>
+            </div>
           </Field>
           <Field label="Username">
             <input className="input" autoComplete="off" placeholder="Kosongkan jika broker tanpa login" value={draft.mqtt.username} onChange={(e) => setMqtt({ username: e.target.value })} />
@@ -159,16 +162,13 @@ export default function SettingsPage() {
               <button type="button" className="btn pill-btn" onClick={() => setShowPass((v) => !v)}>{showPass ? 'Sembunyi' : 'Lihat'}</button>
             </div>
           </Field>
-          <Field label="Prefix Topik">
-            <input className="input" placeholder="smartwheel" value={draft.mqtt.topicPrefix} onChange={(e) => setMqtt({ topicPrefix: e.target.value })} />
-          </Field>
-          <Field label="Client ID" note="kosongkan untuk dibuat sistem">
-            <input className="input" placeholder="otomatis" value={draft.mqtt.clientId} onChange={(e) => setMqtt({ clientId: e.target.value })} />
+          <Field label="Prefix Topik" note="sama dengan MQTT_TOPIC_PREFIX di config.h">
+            <input className="input" placeholder="sw_v3_cihuyasik_9737" value={draft.mqtt.topicPrefix} onChange={(e) => setMqtt({ topicPrefix: e.target.value })} />
           </Field>
           <dl className="topic-list">
             {Object.entries(t).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
-          <p className="set-note">Kredensial disimpan hanya di browser ini. Pakai akun broker yang hanya boleh subscribe.</p>
+          <p className="set-note">Broker publik tanpa login: siapa pun yang tahu prefix topik bisa mengirim perintah. Pakai prefix yang sulit ditebak, atau broker dengan akun untuk pemakaian di luar demo.</p>
           <div>
             <button type="button" className="btn test" disabled={running !== null} onClick={runMqtt}>Cek koneksi MQTT</button>
           </div>
@@ -198,9 +198,13 @@ export default function SettingsPage() {
           <Field label="appId" note="otomatis dari config">
             <input className="input" placeholder="appId dari Firebase" value={draft.firebase.appId} onChange={(e) => setFb({ appId: e.target.value })} />
           </Field>
-          <Field label="Root path data" hint={`Dashboard membaca /${draft.firebase.rootPath || 'devices'}/${draft.deviceId}/telemetry/latest, …/prediction/latest, …/events`}>
-            <input className="input" placeholder="devices" value={draft.firebase.rootPath} onChange={(e) => setFb({ rootPath: e.target.value })} />
+          <Field label="Path data live" hint="Node yang ditimpa ESP32-S3 tiap 1 detik">
+            <input className="input" placeholder="wheelchair/live" value={draft.firebase.livePath} onChange={(e) => setFb({ livePath: e.target.value })} />
           </Field>
+          <Field label="Path rekaman dataset" hint="Sesi rekaman 10 Hz yang diunggah saat Stop Rekam">
+            <input className="input" placeholder="wheelchair/recordings" value={draft.firebase.recordingsPath} onChange={(e) => setFb({ recordingsPath: e.target.value })} />
+          </Field>
+          <p className="set-note">Membaca /{cleanPath(draft.firebase.livePath)} dan /{cleanPath(draft.firebase.recordingsPath)}. Website tidak menulis ke database.</p>
           <div>
             <button type="button" className="btn test" disabled={running !== null} onClick={runFb}>Cek koneksi database</button>
           </div>
@@ -210,7 +214,7 @@ export default function SettingsPage() {
 
       <div className={`card save-bar${dirty ? ' dirty' : ''}`}>
         <span role="status">{flash || (dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua pengaturan tersimpan.')}</span>
-        <button type="button" className="btn" onClick={() => { if (confirm('Kembalikan semua pengaturan ke nilai default (.env)?')) { resetSettings(); startDataSource(DEFAULT_SETTINGS); } }}>Reset ke default</button>
+        <button type="button" className="btn" onClick={() => { if (confirm('Kembalikan semua pengaturan ke konfigurasi bawaan proyek?')) { resetSettings(); startDataSource(DEFAULT_SETTINGS); } }}>Reset ke default</button>
         <button type="button" className="btn" disabled={!dirty} onClick={() => setDraft(saved)}>Batalkan</button>
         <button type="button" className="btn primary" disabled={!dirty} onClick={apply}>Simpan &amp; terapkan</button>
       </div>

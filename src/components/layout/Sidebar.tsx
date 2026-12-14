@@ -10,8 +10,7 @@ import mlOff from '../../assets/nav-ml.png';
 import mlOn from '../../assets/nav-ml-active.png';
 import setOff from '../../assets/nav-settings.png';
 import setOn from '../../assets/nav-settings-active.png';
-import { MODEL_SPEC } from '../../config';
-import { useDashboard } from '../../data/store';
+import { useDashboard, type LinkState } from '../../data/store';
 import { useFreshness } from '../../hooks/useFreshness';
 
 const links = [
@@ -23,25 +22,25 @@ const links = [
 
 const KEY = 'smartwheel.sidebar.collapsed';
 
+const LINK_TEXT: Record<LinkState, string> = { off: 'Mati', connecting: 'Menyambung', ok: 'Terhubung', error: 'Error' };
+
 function DeviceSummary() {
-  const conn = useDashboard((s) => s.connection);
-  const hist = useDashboard((s) => s.accelHistory);
-  const { offline, dataStale } = useFreshness();
-  // laju data sebenarnya dari ±2 s paket terakhir
-  const last = hist.slice(-21);
-  const spanMs = last.length > 1 ? last[last.length - 1].t - last[0].t : 0;
-  const rate = !dataStale && spanMs > 0 ? `${Math.round(((last.length - 1) * 1000) / spanMs)} Hz` : '—';
+  const source = useDashboard((s) => s.source);
+  const link = useDashboard((s) => s.link);
+  const uno = useDashboard((s) => s.live?.uno_online);
+  const { online } = useFreshness();
+  const sim = source === 'simulator';
   return (
     <dl className="device-summary">
       <div className="device-summary-title">Status Perangkat</div>
-      <dt>Unit Sensor</dt>
-      <dd><span className="chip">{offline ? 'Offline' : dataStale ? 'Stale' : 'Online'}</span></dd>
-      <dt>Gateway</dt>
-      <dd>{MODEL_SPEC.platform}</dd>
+      <dt>ESP32-S3</dt>
+      <dd><span className="chip">{online ? 'Online' : 'Offline'}</span></dd>
+      <dt>Sensor UNO</dt>
+      <dd><span className="chip">{!online || uno == null ? '—' : uno ? 'OK 10 Hz' : 'Putus'}</span></dd>
+      <dt>Firebase</dt>
+      <dd><span className="chip">{sim ? 'Simulasi' : LINK_TEXT[link.firebase]}</span></dd>
       <dt>MQTT</dt>
-      <dd><span className="chip">{conn.source === 'simulator' ? 'Simulasi' : conn.mqtt ? 'Connected' : 'Disconnected'}</span></dd>
-      <dt>Data Rate</dt>
-      <dd>{rate}</dd>
+      <dd><span className="chip">{sim ? 'Simulasi' : LINK_TEXT[link.mqtt]}</span></dd>
     </dl>
   );
 }

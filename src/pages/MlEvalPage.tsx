@@ -1,8 +1,9 @@
 // SW-09 Evaluasi ML (tampilan saja). Angka metrik menunggu ml_eval dari tim ML.
 import { Fragment } from 'react';
 import Card from '../components/Card';
-import { MODEL_SPEC, TERRAIN_META } from '../config';
-import type { TerrainClass } from '../types/contract';
+import { ROAD_META } from '../config';
+import { ACTIVE_MODEL } from '../model';
+import { ROAD_CLASSES, type RoadClass } from '../types/live';
 
 /** Isi setelah tim ML mengirim ml_eval; null ditampilkan sebagai "—". Satuan persen. */
 const PERFORMANCE: { name: string; value: number | null }[] = [
@@ -16,13 +17,13 @@ const FEATURES = [
   ['tof_std_max', 'Variasi ToF Maksimum'],
   ['tof_std_mean', 'Rata-rata variasi ToF'],
   ['acc_std_magnitude', 'Magnitude standar deviasi akselerometer'],
-  ['pitch_mean', 'Rata-rata sudut pitch'],
-  ['roll_mean', 'Rata-rata sudut roll'],
+  ['orientation_magnitude', 'Kemiringan total dari pitch & roll'],
+  ['acc_std_per_speed', 'Getaran dibagi kecepatan roda'],
 ];
 
-const CLASSES: TerrainClass[] = ['NORMAL', 'BERGELOMBANG', 'BERLUBANG'];
+const CLASSES: RoadClass[] = ROAD_CLASSES;
 const MODELS = ['Baseline ambang RMS/peak', 'Decision Tree', 'Random Forest (utama)'];
-const FLOW = ['Data Sensor Mentah', `Feature Engineering (${FEATURES.length} Fitur)`, `Model Random Forest (${MODEL_SPEC.trees} Trees)`, 'Klasifikasi Jalan'];
+const FLOW = ['Data Sensor Mentah', `Feature Engineering (${FEATURES.length} Fitur)`, `Model Random Forest (${ACTIVE_MODEL.trees} Trees)`, 'Klasifikasi Jalan'];
 
 const CONTRACT = `{
   "model_version": "rf-1.0.0",
@@ -47,9 +48,9 @@ function Pending() {
         <div className="span-5">
           <Card title="Confusion Matrix" subtitle="Aktual (baris) × Prediksi (kolom), test set terkunci sesi 5–6">
             <table className="tbl center">
-              <thead><tr><th />{CLASSES.map((c) => <th key={c}>{TERRAIN_META[c].label}</th>)}</tr></thead>
+              <thead><tr><th />{CLASSES.map((c) => <th key={c}>{ROAD_META[c].label}</th>)}</tr></thead>
               <tbody>
-                {CLASSES.map((r) => <tr key={r}><th>{TERRAIN_META[r].label}</th>{CLASSES.map((c) => <td key={c}>—</td>)}</tr>)}
+                {CLASSES.map((r) => <tr key={r}><th>{ROAD_META[r].label}</th>{CLASSES.map((c) => <td key={c}>—</td>)}</tr>)}
               </tbody>
             </table>
           </Card>
@@ -77,12 +78,12 @@ export default function MlEvalPage() {
         <section className="card ml-model">
           <div>
             <h2 className="card-title">Model yang Digunakan</h2>
-            <div className="ml-name">{MODEL_SPEC.name}</div>
-            <p>{MODEL_SPEC.desc}</p>
+            <div className="ml-name">{ACTIVE_MODEL.name}</div>
+            <p>Ensemble decision tree yang diekspor ke C++ dan dijalankan langsung di ESP32-S3.</p>
           </div>
           <dl>
-            <div><dt>Jumlah Pohon Keputusan yang dihasilkan</dt><dd>{MODEL_SPEC.trees} Trees</dd></div>
-            <div><dt>Platform</dt><dd>{MODEL_SPEC.platform}</dd></div>
+            <div><dt>Jumlah Pohon Keputusan yang dihasilkan</dt><dd>{ACTIVE_MODEL.trees} Trees</dd></div>
+            <div><dt>Platform</dt><dd>{ACTIVE_MODEL.platform}</dd></div>
             <div><dt>Jumlah Kelas yang Diprediksi</dt><dd>{CLASSES.length} Kelas</dd></div>
           </dl>
         </section>
@@ -135,7 +136,7 @@ export default function MlEvalPage() {
           <h2 className="card-title">Output Klasifikasi</h2>
           <ul>
             {CLASSES.map((c) => (
-              <li key={c}><b style={{ color: TERRAIN_META[c].color }}>{TERRAIN_META[c].label}</b><span>Max PWM</span><strong>{MODEL_SPEC.maxPwm[c]}</strong></li>
+              <li key={c}><b style={{ color: ROAD_META[c].color }}>{ROAD_META[c].label}</b><span>Max PWM</span><strong>{ROAD_META[c].maxPwm}</strong></li>
             ))}
           </ul>
           <div className="ml-info"><InfoIcon /><p>Nilai PWM merupakan batas kecepatan berdasarkan kelas jalan.</p></div>

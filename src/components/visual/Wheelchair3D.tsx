@@ -1,17 +1,24 @@
-// SW-07 Visual 3D (opsional) — model kursi roda mengikuti pitch/roll IMU, warna sesuai status.
+// Visual 3D (opsional): kursi roda mengikuti pitch/roll rata-rata IMU dari /wheelchair/live,
+// roda berputar sesuai encoder, cincin lantai berwarna sesuai kelas jalan.
 // Geometri disusun dari primitif mengikuti CAD tim (roda besar belakang, caster depan,
 // sandaran + pegangan, armrest, footrest, bumper). Ganti dengan GLTF hasil ekspor CAD bila tersedia.
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import * as THREE from 'three';
+import { ROAD_META } from '../../config';
 import { useDashboard } from '../../data/store';
-import { useFreshness } from '../../hooks/useFreshness';
 import Card from '../Card';
 
 interface Live {
-  ax: number; ay: number; az: number; rpmL: number; rpmR: number; color: string;
+  /** derajat */
+  pitch: number; roll: number;
+  /** putaran roda (rad/s) */
+  spin: number; color: string;
 }
+
+/** Pulsa encoder per putaran roda tidak dikirim firmware; nilai ini hanya untuk animasi. */
+const PULSES_PER_RAD = 60;
 
 const C = {
   body: '#d7dde5',
@@ -57,17 +64,16 @@ function Chair({ live }: { live: React.MutableRefObject<Live> }) {
   const wr = useRef<THREE.Group>(null);
 
   useFrame((_, dt) => {
-    const { ax, ay, az, rpmL, rpmR, color } = live.current;
-    // orientasi dari vektor gravitasi (dibesarkan 2x agar terlihat)
-    const roll = Math.atan2(ay, az) * 2;
-    const pitch = Math.atan2(-ax, Math.hypot(ay, az)) * 2;
+    const { pitch: pDeg, roll: rDeg, spin, color } = live.current;
+    // dibesarkan 2x agar kemiringan kecil tetap terlihat
+    const roll = THREE.MathUtils.degToRad(rDeg) * 2;
+    const pitch = THREE.MathUtils.degToRad(pDeg) * 2;
     if (root.current) {
       root.current.rotation.x = THREE.MathUtils.lerp(root.current.rotation.x, roll, 0.15);
       root.current.rotation.z = THREE.MathUtils.lerp(root.current.rotation.z, -pitch, 0.15);
     }
-    const w = (rpm: number) => (rpm * 2 * Math.PI) / 60;
-    if (wl.current) wl.current.rotation.z -= w(rpmL) * dt;
-    if (wr.current) wr.current.rotation.z -= w(rpmR) * dt;
+    if (wl.current) wl.current.rotation.z -= spin * dt;
+    if (wr.current) wr.current.rotation.z -= spin * dt;
     bodyMat.current?.emissive.set(color);
     ring.current?.color.set(color);
   });
@@ -157,28 +163,24 @@ function Chair({ live }: { live: React.MutableRefObject<Live> }) {
   );
 }
 
-export default function Wheelchair3D() {
-  const t = useDashboard((s) => s.telemetry);
-  const c = useDashboard((s) => s.control);
-  const { dataStale } = useFreshness();
-  const color = dataStale ? '#94a3b8' : c?.mode === 'E_STOP' ? '#ef4444' : c?.mode === 'PROTEKSI' ? '#f59e0b' : '#22c55e';
+export default function Wheelchair3D({ height = 260 }: { height?: number }) {
+  const d = useDashboard((s) => s.live);
+  const online = useDashboard((s) => s.online);
+  const color = !d || !online ? '#94a3b8' : d.brake_manual ? '#ef4444' : ROAD_META[d.road_class].bar;
+  const pitch = d?.raw_pitch_mean ?? 0;
+  const roll = d?.raw_roll_mean ?? 0;
 
-  const live = useRef<Live>({ ax: 0, ay: 0, az: 9.81, rpmL: 0, rpmR: 0, color });
-  live.current = {
-    ax: t?.imu.ax ?? 0, ay: t?.imu.ay ?? 0, az: t?.imu.az ?? 9.81,
-    rpmL: dataStale ? 0 : t?.rpm_left ?? 0, rpmR: dataStale ? 0 : t?.rpm_right ?? 0, color,
-  };
-  const roll = t ? (Math.atan2(t.imu.ay, t.imu.az) * 180) / Math.PI : 0;
-  const pitch = t ? (Math.atan2(-t.imu.ax, Math.hypot(t.imu.ay, t.imu.az)) * 180) / Math.PI : 0;
+  const live = useRef<Live>({ pitch: 0, roll: 0, spin: 0, color });
+  live.current = { pitch, roll, spin: d && online ? d.raw_enc_speed_avg / PULSES_PER_RAD : 0, color };
 
   return (
     <Card
       title="Visual 3D Kursi Roda"
-      subtitle="Orientasi dari IMU · seret untuk memutar"
-      stale={t != null && dataStale}
-      right={<span className="pill" style={{ color, borderColor: color }}><span className="dot" />{c?.mode?.replace('_', '-') ?? '—'}</span>}
+      subtitle="Kemiringan dari pitch/roll IMU · seret untuk memutar"
+      stale={d != null && !online}
+      right={d && <span className="pill" style={{ color, borderColor: color }}><span className="dot" />{d.brake_manual ? 'Rem aktif' : ROAD_META[d.road_class].label}</span>}
     >
-      <div style={{ height: 260, borderRadius: 10, overflow: 'hidden', background: 'radial-gradient(circle at 50% 40%, #0f8278, #042e2a)' }}>
+      <div className="scene" style={{ height }}>
         <Canvas shadows camera={{ position: [0.55, 0.42, 0.62], fov: 40 }} dpr={[1, 2]}>
           <Suspense fallback={null}>
             <ambientLight intensity={0.55} />
@@ -191,8 +193,9 @@ export default function Wheelchair3D() {
         </Canvas>
       </div>
       <div className="stat-row">
-        <div className="stat"><div className="label">Pitch</div><div className="value mono">{pitch.toFixed(1)}°</div></div>
-        <div className="stat"><div className="label">Roll</div><div className="value mono">{roll.toFixed(1)}°</div></div>
+        <div className="stat"><div className="label">Pitch</div><div className="value mono">{d ? `${pitch.toFixed(1)}°` : '—'}</div></div>
+        <div className="stat"><div className="label">Roll</div><div className="value mono">{d ? `${roll.toFixed(1)}°` : '—'}</div></div>
+        <div className="stat"><div className="label">Encoder</div><div className="value mono">{d ? `${d.raw_enc_speed_avg.toFixed(0)} p/s` : '—'}</div></div>
       </div>
     </Card>
   );

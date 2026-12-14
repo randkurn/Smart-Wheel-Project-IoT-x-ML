@@ -1,79 +1,42 @@
 /**
- * Simulator telemetri (pengganti sementara ESP32 + bridge + tim ML).
- * - IMU disimulasikan 100 Hz, di-"downsample" ke 10 Hz seperti bridge.
- * - Getaran RMS/peak dihitung per jendela 1 s dari sampel 100 Hz.
- * - Prediksi medan = DUMMY (bukan model ML) — sesuai PRD saat ML belum siap.
- * - ToF diasumsikan tipe 1 titik + servo sweep (±60°). Ubah bila tipe final berbeda (T03).
+ * Simulator /wheelchair/live untuk mencoba dashboard tanpa alat.
+ * Menghasilkan snapshot 1 Hz dengan skema yang sama persis dengan ESP32-S3 V3.2,
+ * dan merespons perintah kendali (drive, rem, adaptive, auto, rekam) seperti firmware.
+ * Nilai per kelas mengikuti mode simulasi di web/app.js bawaan proyek.
  */
-import { CONFIG, zoneFromMm } from '../config';
-import type { DeviceEvent, DeviceMode, Severity, TerrainClass } from '../types/contract';
-import type { DataSink, DataSource } from './source';
-import { getSettings } from '../settings';
-
-const G = 9.81;
-const IMU_HZ = 100;
-const TICK_MS = 1000 / CONFIG.displayHz;
-const SUB = IMU_HZ / CONFIG.displayHz;
-const TERRAINS: TerrainClass[] = ['NORMAL', 'BERGELOMBANG', 'BERLUBANG'];
-const SEGMENT_S = 12;
-
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const gauss = () => {
-  const u = 1 - Math.random();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
-};
+import { CONFIG, ROAD_META } from '../config';
+import type { DriveCmd, LiveData, RoadClass } from '../types/live';
+import type { DataSource } from './firebaseSource';
+import { sink } from './store';
 
 export interface SimControls {
+  /** null = berganti kelas otomatis tiap ±15 detik */
+  roadOverride: RoadClass | null;
+  /** true = uptime berhenti, untuk menguji tampilan offline */
   paused: boolean;
-  estop: boolean;
-  terrainOverride: TerrainClass | null;
-  /** 'auto' = lintasan simulasi berjalan sendiri; 'manual' = dari tombol Kendali Pergerakan */
-  driveMode: 'auto' | 'manual';
-  /** Perintah manual -1..1 (t = maju/mundur, r = belok kanan/kiri) */
-  drive: { t: number; r: number };
-  /** Batas kecepatan mode manual */
-  maxRpm: number;
 }
 
-export class TelemetrySimulator implements DataSource {
-  readonly kind = 'simulator' as const;
-  controls: SimControls = {
-    paused: false, estop: false, terrainOverride: null,
-    driveMode: 'auto', drive: { t: 0, r: 0 }, maxRpm: 72,
-  };
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const CYCLE: RoadClass[] = ['normal', 'bergelombang', 'normal', 'berlubang'];
 
-  private sink: DataSink | null = null;
+export class LiveSimulator implements DataSource {
+  controls: SimControls = { roadOverride: null, paused: false };
   private timer: ReturnType<typeof setInterval> | null = null;
-  private tSim = 0; // detik waktu perangkat
-  private rpmL = 0;
-  private rpmR = 0;
-  private lastAvgRpm = 0;
-  private vibWin: number[] = [];
-  private tofStdL = 3;
-  private tofStdR = 3;
-  private servoAngle = -60;
-  private servoDir = 1;
-  private frontMin = Infinity;
-  private lastPredAt = -1000;
-  private predTerrain: TerrainClass = 'NORMAL';
-  private prev = { terrain: '', zone: '', mode: '', imbalance: false };
-  private evtSeq = 0;
+  private uptime = 120_000;
+  private tick = 0;
+  private cmd: DriveCmd = 'STOP';
+  private userPwm = 0;
+  private brake = false;
+  private adaptive = true;
+  private maxPwm: number = CONFIG.maxPwm;
+  private autoUntil = 0;
+  private autoSpeed = 0;
+  private autoBrake = false;
+  private rec = { active: false, count: 0, uploading: 0, status: '' };
 
-  start(sink: DataSink) {
-    this.sink = sink;
-    sink.connection({ mqtt: true, firebase: false, source: 'simulator' });
-    sink.modelInfo({
-      name: 'Dummy terrain predictor (simulator)',
-      version: 'sim-0.1',
-      algorithm: '— belum ada model ML (menunggu tim ML)',
-      features: ['mean', 'std', 'rms', 'max', 'min', 'peak-to-peak', 'median', 'gyro', 'rpm'],
-      window_s: 1.0,
-      step_s: 0.5,
-      inference_latency_ms: null,
-      trained_at: null,
-    });
-    this.emitEvent('info', 'SIM_START', 'Simulator telemetri aktif (data bukan dari perangkat asli)');
-    this.timer = setInterval(() => this.tick(), TICK_MS);
+  start() {
+    this.emit();
+    this.timer = setInterval(() => this.emit(), 1000);
   }
 
   stop() {
@@ -81,228 +44,113 @@ export class TelemetrySimulator implements DataSource {
     this.timer = null;
   }
 
-  /** Jeda pengiriman paket — untuk menguji tampilan STALE/offline. */
-  setPaused(p: boolean) {
-    this.controls.paused = p;
-    this.sink?.connection({ mqtt: !p, firebase: false, source: 'simulator' });
+  setRoad(cls: RoadClass | null) { this.controls = { ...this.controls, roadOverride: cls }; }
+  setPaused(p: boolean) { this.controls = { ...this.controls, paused: p }; }
+
+  // ---- perintah yang sama dengan topik MQTT cmd/* ----
+  drive(cmd: DriveCmd, speed: number) {
+    this.cmd = cmd;
+    this.userPwm = cmd === 'STOP' ? 0 : Math.max(0, Math.min(CONFIG.maxPwm, speed));
+    this.autoUntil = 0;
   }
-  setEstop(v: boolean) {
-    this.controls.estop = v;
+  servo(angle: number) { this.brake = angle >= 45; }
+  setAdaptive(on: boolean) { this.adaptive = on; }
+  auto(action: 'start' | 'stop', duration = 5, speed = 140, brake = false) {
+    if (action === 'stop') { this.autoUntil = 0; this.cmd = 'STOP'; return; }
+    this.autoUntil = Date.now() + duration * 1000;
+    this.autoSpeed = speed;
+    this.autoBrake = brake;
   }
-  setTerrain(t: TerrainClass | null) {
-    this.controls.terrainOverride = t;
+  record(action: 'start' | 'stop') {
+    if (action === 'start') this.rec = { active: true, count: 0, uploading: 0, status: '' };
+    else if (this.rec.active) this.rec = { ...this.rec, active: false, uploading: 2 };
   }
 
-  setDriveMode(m: SimControls['driveMode']) {
-    this.controls.driveMode = m;
-    this.controls.drive = { t: 0, r: 0 };
-  }
-  setDrive(t: number, r: number) {
-    this.controls.drive = { t, r };
-  }
-  setMaxRpm(rpm: number) {
-    this.controls.maxRpm = rpm;
+  private road(): RoadClass {
+    return this.controls.roadOverride ?? CYCLE[Math.floor(this.tick / 15) % CYCLE.length];
   }
 
-  private emitEvent(severity: Severity, type: string, message: string) {
-    const e: DeviceEvent = {
-      event_id: `EVT-${String(++this.evtSeq).padStart(5, '0')}`,
-      timestamp_ms: this.deviceMs(),
-      type,
-      severity,
-      message,
+  private emit() {
+    if (this.controls.paused) return;
+    this.tick += 1;
+    this.uptime += 1000 + Math.round(rnd(-8, 8));
+    const now = Date.now();
+
+    // mode otomatis: maju lurus sampai durasi habis
+    let cmd = this.cmd;
+    let user = this.userPwm;
+    let source = 'WEB';
+    if (this.autoUntil > now) {
+      cmd = 'MAJU'; user = this.autoSpeed; source = 'AUTO';
+    } else if (this.autoUntil !== 0) {
+      this.autoUntil = 0;
+      this.cmd = 'STOP';
+      if (this.autoBrake) this.brake = true;
+      cmd = 'STOP';
+    }
+    if (cmd === 'STOP') user = 0;
+
+    const surface = this.road();
+    const driving = !this.brake && cmd !== 'STOP' && user > 0;
+    // firmware hanya memprediksi saat MAJU dengan encoder >= 150 p/s; selain itu ditahan NORMAL 100%
+    const moving = driving && cmd === 'MAJU';
+    const cls: RoadClass = moving ? surface : 'normal';
+    const target = this.adaptive ? ROAD_META[cls].maxPwm : CONFIG.maxPwm;
+    // ramp firmware -15/+4 per 50 ms: turun hampir seketika, naik ±80 per detik
+    this.maxPwm = target < this.maxPwm ? target : Math.min(target, this.maxPwm + 80);
+    const final = driving ? Math.min(user, this.maxPwm) : 0;
+    const k = driving ? final / 150 : 0.15; // getaran mengecil saat diam
+
+    const base = {
+      normal: { conf: rnd(95, 100), tl: rnd(34, 36), tr: rnd(33.5, 35.5), sMax: rnd(1.9, 2.6), sMean: rnd(1.7, 2.2), acc: rnd(5800, 7000), ori: rnd(3.2, 4.7), spd: rnd(8.5, 10.5), kl: 1.8, kr: 1.9, ax: 2200, ay: 3100, az: 4000, p: -0.3, r: -0.2 },
+      bergelombang: { conf: rnd(88, 97), tl: rnd(37, 41), tr: rnd(42, 47), sMax: rnd(4.1, 5.6), sMean: rnd(3.6, 4.7), acc: rnd(17500, 21500), ori: rnd(8.4, 10.4), spd: rnd(32, 42), kl: 3.8, kr: 4.3, ax: 5200, ay: 9200, az: 14100, p: -1.4, r: -2.1 },
+      berlubang: { conf: rnd(92, 99), tl: rnd(39, 45), tr: rnd(88, 113), sMax: rnd(14, 20), sMean: rnd(10, 14), acc: rnd(9800, 12300), ori: rnd(9.5, 13.5), spd: rnd(22, 30), kl: 6.8, kr: 15.2, ax: 3600, ay: 5400, az: 7400, p: -8.2, r: -4.1 },
+    }[surface];
+
+    const enc = driving ? final * rnd(4.4, 4.8) : 0;
+    if (this.rec.active) this.rec.count = Math.min(CONFIG.recMaxRows, this.rec.count + 10);
+    if (this.rec.uploading > 0) {
+      this.rec.uploading -= 1;
+      if (this.rec.uploading === 0) this.rec.status = `OK: ${this.rec.count} baris tersimpan (simulasi)`;
+    }
+
+    const d: LiveData = {
+      device_id: 'SIMULATOR',
+      uno_online: true,
+      tof_valid: true,
+      is_moving: moving,
+      adaptive_enabled: this.adaptive,
+      brake_manual: this.brake,
+      rec_active: this.rec.active,
+      rec_count: this.rec.count,
+      rec_uploading: this.rec.uploading > 0,
+      rec_status: this.rec.status,
+      road_class: cls,
+      confidence: moving ? Math.min(100, base.conf) : 100,
+      target_max_pwm: target,
+      max_pwm: this.maxPwm,
+      user_pwm: user,
+      final_pwm: Math.round(final),
+      motor_status: this.brake ? 'REM_DINAMO' : driving ? cmd : 'STOP',
+      control_source: source,
+      tof_kiri_mean: base.tl,
+      tof_kanan_mean: base.tr,
+      window_fill: Math.min(CONFIG.windowSize, this.tick),
+      f_tof_std_max: base.sMax * (driving ? 1 : 0.3),
+      f_tof_std_mean: base.sMean * (driving ? 1 : 0.3),
+      f_acc_std_mag: base.acc * k,
+      f_ori_mag: base.ori,
+      f_acc_per_speed: driving ? base.spd : 0,
+      raw_tof_kiri_std: base.kl * rnd(0.85, 1.15) * (driving ? 1 : 0.3),
+      raw_tof_kanan_std: base.kr * rnd(0.85, 1.15) * (driving ? 1 : 0.3),
+      raw_ax_std: base.ax * rnd(0.9, 1.1) * k,
+      raw_ay_std: base.ay * rnd(0.9, 1.1) * k,
+      raw_az_std: base.az * rnd(0.9, 1.1) * k,
+      raw_pitch_mean: base.p + rnd(-0.4, 0.4),
+      raw_roll_mean: base.r + rnd(-0.4, 0.4),
+      raw_enc_speed_avg: enc,
+      uptime_ms: this.uptime,
     };
-    this.sink?.event(e);
-  }
-
-  private deviceMs() {
-    return Math.round(this.tSim * 1000);
-  }
-
-  private terrainAt(tS: number): TerrainClass {
-    if (this.controls.terrainOverride) return this.controls.terrainOverride;
-    return TERRAINS[Math.floor(Math.max(0, tS) / SEGMENT_S) % TERRAINS.length];
-  }
-
-  /** Satu sampel IMU 100 Hz: percepatan dinamis menurut medan. */
-  private imuSample(terrain: TerrainClass, speedFrac: number, t: number) {
-    let dyn = gauss() * 0.15;
-    if (terrain === 'BERGELOMBANG') {
-      dyn += Math.sin(2 * Math.PI * (2 + 4 * speedFrac) * t) * 1.6 * (0.4 + speedFrac) + gauss() * 0.35;
-    }
-    if (terrain === 'BERLUBANG') {
-      dyn += gauss() * 0.5;
-      if (Math.random() < 0.012 * (0.5 + speedFrac)) dyn += (Math.random() > 0.5 ? 1 : -1) * rand(3, 6);
-    }
-    dyn *= 0.3 + 0.7 * speedFrac; // makin pelan, makin kecil guncangan
-    const roll = terrain === 'BERLUBANG' ? Math.sin(t * 1.3) * 0.08 : Math.sin(t * 0.7) * 0.02;
-    const pitch = Math.sin(t * 0.4) * 0.03 + (terrain === 'BERGELOMBANG' ? Math.sin(t * 6) * 0.04 : 0);
-    const accel = ((this.rpmL + this.rpmR) / 2 - this.lastAvgRpm) * 0.05;
-    return {
-      dyn,
-      ax: -G * Math.sin(pitch) + gauss() * 0.12 + accel,
-      ay: G * Math.sin(roll) * Math.cos(pitch) + gauss() * 0.12,
-      az: G * Math.cos(roll) * Math.cos(pitch) + dyn,
-      gx: roll * 40 + gauss() * 1.5,
-      gy: pitch * 40 + gauss() * 1.5,
-      gz: (this.rpmL - this.rpmR) * 0.6 + gauss() * 1.2,
-    };
-  }
-
-  /** Gejolak ToF kiri/kanan (tiruan): makin kasar lintasan, makin besar std jaraknya. */
-  private tofStd(terrain: TerrainClass) {
-    const target = { NORMAL: 3, BERGELOMBANG: 12, BERLUBANG: 24 }[terrain];
-    this.tofStdL += (target - this.tofStdL) * 0.15 + gauss() * 0.4;
-    this.tofStdR += (target * 1.15 - this.tofStdR) * 0.15 + gauss() * 0.4;
-    return { tof_kiri_std: +Math.max(0, this.tofStdL).toFixed(2), tof_kanan_std: +Math.max(0, this.tofStdR).toFixed(2) };
-  }
-
-  /** Lingkungan ToF: dinding samping + objek yang mendekat dari depan secara periodik. */
-  private tofRead(angle: number): number | null {
-    if (Math.random() < 0.01) return null; // pembacaan invalid sesekali
-    const hits: number[] = [];
-    const approach = (this.tSim % 25) / 25; // 0..1
-    if (Math.abs(angle - 5) < 12) hits.push(1900 - approach * 1750);
-    if (Math.abs(angle) > 35) hits.push(700 / Math.sin((Math.abs(angle) * Math.PI) / 180));
-    if (angle < -15 && angle > -30) hits.push(1400);
-    const d = hits.length ? Math.min(...hits) : CONFIG.tof.maxRangeMm;
-    return Math.max(30, Math.min(CONFIG.tof.maxRangeMm, d + gauss() * 8));
-  }
-
-  private tick() {
-    if (this.controls.paused) {
-      // waktu perangkat tetap berjalan, tapi tidak ada paket terkirim (uji stale)
-      this.tSim += TICK_MS / 1000;
-      return;
-    }
-    const sink = this.sink!;
-    const terrain = this.terrainAt(this.tSim);
-    const now = this.deviceMs();
-
-    // --- Prediksi DUMMY tiap 0,5 s (meniru step inferensi), lag ~0,6 s dari medan aktual
-    if (now - this.lastPredAt >= 500) {
-      this.lastPredAt = now;
-      const lagged = this.terrainAt(this.tSim - 0.6);
-      const wrong = Math.random() < 0.06;
-      this.predTerrain = wrong ? TERRAINS[(TERRAINS.indexOf(lagged) + 1) % 3] : lagged;
-      sink.prediction({
-        timestamp_ms: now,
-        terrain_class: this.predTerrain,
-        confidence: +(wrong ? rand(0.45, 0.62) : rand(0.78, 0.97)).toFixed(3),
-        model_version: 'sim-0.1',
-        valid_until_ms: now + CONFIG.staleMs,
-      });
-    }
-
-    // --- Kendali: joystick -> mixing diferensial -> cap medan & keselamatan
-    const manual = this.controls.driveMode === 'manual';
-    const limit = this.controls.maxRpm / CONFIG.maxRpm;
-    const T = manual ? this.controls.drive.t * limit : 0.75 + 0.25 * Math.sin(this.tSim * 0.3);
-    const R = manual ? this.controls.drive.r * limit : 0.35 * Math.sin(this.tSim * 0.17);
-    let uL = T + R;
-    let uR = T - R;
-    const n = Math.max(1, Math.abs(uL), Math.abs(uR));
-    uL /= n;
-    uR /= n;
-
-    // hambatan depan hanya menghentikan gerak maju; mundur & belok di tempat tetap boleh
-    const obstacleStop = this.frontMin <= CONFIG.tof.stopMm && T > 0;
-    let cap: number = CONFIG.speedCapPct[this.predTerrain];
-    let mode: DeviceMode = 'NORMAL';
-    if (this.controls.estop) {
-      cap = 0;
-      mode = 'E_STOP';
-    } else if (obstacleStop) {
-      cap = 0;
-      mode = 'PROTEKSI';
-    }
-    const targetL = (uL * CONFIG.maxRpm * cap) / 100;
-    const targetR = (uR * CONFIG.maxRpm * cap) / 100;
-
-    // --- 10 sampel IMU 100 Hz per tick
-    let last = this.imuSample(terrain, 0, this.tSim);
-    for (let i = 0; i < SUB; i++) {
-      this.rpmL += (targetL - this.rpmL) * 0.04 + gauss() * 0.3;
-      this.rpmR += (targetR - this.rpmR) * 0.04 + gauss() * 0.3;
-      const speedFrac = Math.min(1, Math.abs((this.rpmL + this.rpmR) / 2) / CONFIG.maxRpm);
-      last = this.imuSample(terrain, speedFrac, this.tSim + i / IMU_HZ);
-      this.vibWin.push(last.dyn);
-      if (this.vibWin.length > IMU_HZ) this.vibWin.shift();
-    }
-    this.lastAvgRpm = (this.rpmL + this.rpmR) / 2;
-    const rms = Math.sqrt(this.vibWin.reduce((a, v) => a + v * v, 0) / this.vibWin.length);
-    const peak = Math.max(...this.vibWin.map(Math.abs));
-
-    // --- ToF servo sweep ±60°, 6° per tick
-    this.servoAngle += 6 * this.servoDir;
-    if (this.servoAngle >= 60 || this.servoAngle <= -60) this.servoDir *= -1;
-    const mm = this.tofRead(this.servoAngle);
-    if (mm != null && Math.abs(this.servoAngle) <= 15) {
-      this.frontMin = Math.abs(this.servoAngle) <= 3 ? mm : Math.min(this.frontMin, mm);
-    }
-    const zone = zoneFromMm(mm, mm != null);
-
-    sink.control({
-      timestamp_ms: now,
-      remote_command: { t: +T.toFixed(2), r: +R.toFixed(2) },
-      speed_cap_pct: cap,
-      target_rpm_l: +targetL.toFixed(1),
-      target_rpm_r: +targetR.toFixed(1),
-      mode,
-      emergency_stop: this.controls.estop,
-      buzzer: mode !== 'NORMAL',
-      remote_link: true,
-    });
-
-    sink.telemetry({
-      device_id: getSettings().deviceId,
-      timestamp_ms: now,
-      trial_id: `S01-T${String(Math.floor(this.tSim / (SEGMENT_S * 3)) + 1).padStart(3, '0')}`,
-      imu: {
-        ax: +last.ax.toFixed(3),
-        ay: +last.ay.toFixed(3),
-        az: +last.az.toFixed(3),
-        gx: +last.gx.toFixed(2),
-        gy: +last.gy.toFixed(2),
-        gz: +last.gz.toFixed(2),
-      },
-      rpm_left: +this.rpmL.toFixed(1),
-      rpm_right: +this.rpmR.toFixed(1),
-      tof_mm: mm == null ? null : Math.round(mm),
-      tof_ok: mm != null,
-      tof_zone: zone,
-      tof_angle_deg: this.servoAngle,
-      sensor_ok: true,
-      vib: { rms: +rms.toFixed(3), peak: +peak.toFixed(3), window_ms: 1000 },
-      features: this.tofStd(terrain),
-    });
-
-    // --- Dudukan (FSR): episode ketidakseimbangan berkala
-    const imbalance = this.tSim % 40 > 33;
-    const base = 25 + gauss();
-    const shift = imbalance ? 9 : 0;
-    sink.seat({
-      timestamp_ms: now,
-      pressure_fl: +(base + shift + gauss()).toFixed(1),
-      pressure_fr: +(base - shift + gauss()).toFixed(1),
-      pressure_rl: +(base + shift + gauss()).toFixed(1),
-      pressure_rr: +(base - shift + gauss()).toFixed(1),
-      imbalance_flag: imbalance,
-    });
-
-    // --- Event log dari transisi status
-    const frontZone = zoneFromMm(Number.isFinite(this.frontMin) ? this.frontMin : null, true);
-    if (terrain !== this.prev.terrain) this.emitEvent('info', 'TERRAIN_CHANGE', `Lintasan berganti ke ${terrain}`);
-    if (frontZone !== this.prev.zone && frontZone === 'BERHENTI')
-      this.emitEvent('critical', 'OBSTACLE_STOP', `Hambatan depan ${Math.round(this.frontMin)} mm — gerak maju dihentikan`);
-    if (frontZone !== this.prev.zone && frontZone === 'WASPADA')
-      this.emitEvent('warning', 'OBSTACLE_WARN', `Hambatan depan ${Math.round(this.frontMin)} mm (zona waspada)`);
-    if (mode !== this.prev.mode && mode === 'E_STOP') this.emitEvent('critical', 'E_STOP', 'Emergency stop aktif');
-    if (mode !== this.prev.mode && this.prev.mode === 'E_STOP') this.emitEvent('info', 'E_STOP_RESET', 'Emergency stop di-reset');
-    if (imbalance && !this.prev.imbalance)
-      this.emitEvent('warning', 'SEAT_IMBALANCE', 'Distribusi beban dudukan tidak seimbang (kiri > kanan)');
-    this.prev = { terrain, zone: frontZone, mode, imbalance };
-
-    this.tSim += TICK_MS / 1000;
+    sink.live(d);
   }
 }

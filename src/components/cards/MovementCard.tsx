@@ -1,115 +1,136 @@
-// Kendali Pergerakan. Tombol HANYA menggerakkan simulator: dashboard tidak mengirim perintah ke alat,
-// karena kendali & keselamatan tetap lokal di ESP32 + remote (lihat README).
-import { useCallback, useEffect, useState } from 'react';
+// Kendali ringkas di dashboard: D-pad tahan-untuk-jalan, rem dinamo, dan mode otomatis.
+// Perintah dikirim lewat MQTT (cmd/drive, cmd/servo, cmd/auto). Kendali lengkap ada di halaman Kendali.
+import { useCallback, useEffect, useRef } from 'react';
 import down from '../../assets/arrow-down.png';
 import left from '../../assets/arrow-left.png';
 import right from '../../assets/arrow-right.png';
 import up from '../../assets/arrow-up.png';
 import { CONFIG } from '../../config';
-import { useSimulator } from '../../data';
+import { control } from '../../data/control';
 import { useDashboard } from '../../data/store';
+import { useControlPrefs } from '../../hooks/useControlPrefs';
+import type { DriveCmd } from '../../types/live';
 import Segmented from '../ui/Segmented';
 
-const DIRS = [
-  { id: 'up', label: 'Maju', icon: up, t: 1, r: 0 },
-  { id: 'left', label: 'Belok kiri', icon: left, t: 0, r: -1 },
-  { id: 'right', label: 'Belok kanan', icon: right, t: 0, r: 1 },
-  { id: 'down', label: 'Mundur', icon: down, t: -1, r: 0 },
-] as const;
+const DIRS: { id: string; cmd: DriveCmd; label: string; icon: string }[] = [
+  { id: 'up', cmd: 'MAJU', label: 'Maju', icon: up },
+  { id: 'left', cmd: 'KIRI', label: 'Belok kiri', icon: left },
+  { id: 'right', cmd: 'KANAN', label: 'Belok kanan', icon: right },
+  { id: 'down', cmd: 'MUNDUR', label: 'Mundur', icon: down },
+];
 
 const MODES = [{ value: 'manual', label: 'Manual' }, { value: 'auto', label: 'Otomatis' }] as const;
 
+/** Bisa kirim perintah? (simulator selalu bisa; alat asli butuh MQTT terhubung) */
+export function useCanControl() {
+  const source = useDashboard((s) => s.source);
+  const mqtt = useDashboard((s) => s.link.mqtt);
+  return source === 'simulator' || mqtt === 'ok';
+}
+
 export default function MovementCard() {
-  const sim = useSimulator();
-  const tel = useDashboard((s) => s.telemetry);
-  const [, force] = useState(0);
-  const refresh = () => force((n) => n + 1);
+  const d = useDashboard((s) => s.live);
+  const online = useDashboard((s) => s.online);
+  const can = useCanControl();
+  const [prefs, setPrefs] = useControlPrefs();
+  const holding = useRef<DriveCmd | null>(null);
+  const brake = d?.brake_manual ?? false;
+  const manual = prefs.mode === 'manual';
 
-  const mode = sim?.controls.driveMode ?? 'manual';
-  const estop = sim?.controls.estop ?? false;
-  const manual = mode === 'manual';
-  const limit = sim?.controls.maxRpm ?? 0;
-  const actual = tel ? (Math.abs(tel.rpm_left) + Math.abs(tel.rpm_right)) / 2 : 0;
-
-  // lepas tombol di mana pun / pindah tab / pindah halaman = berhenti
-  const release = useCallback(() => sim?.setDrive(0, 0), [sim]);
+  // lepas tombol di mana pun / pindah tab / pindah halaman = STOP (firmware tidak punya timeout web)
+  const release = useCallback(() => {
+    if (!holding.current) return;
+    holding.current = null;
+    control.drive('STOP', 0);
+  }, []);
   useEffect(() => {
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', release);
     return () => {
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
       window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', release);
       release();
     };
   }, [release]);
 
-  const stop = (
+  const press = (cmd: DriveCmd) => {
+    holding.current = cmd;
+    control.drive(cmd, prefs.speed);
+  };
+
+  const brakeBtn = (
     <button
       type="button"
-      className={`pad-btn stop${estop ? ' on' : ''}`}
-      disabled={!sim}
-      aria-pressed={estop}
-      aria-label={estop ? 'Lepas E-stop' : 'Berhenti (E-stop)'}
-      title={estop ? 'E-stop aktif — klik untuk melepas' : 'Berhenti (E-stop simulasi)'}
-      onClick={() => { sim?.setEstop(!estop); refresh(); }}
+      className={`pad-btn stop${brake ? ' on' : ''}`}
+      disabled={!can}
+      aria-pressed={brake}
+      aria-label={brake ? 'Lepas rem dinamo' : 'Rem dinamo'}
+      title={brake ? 'Rem aktif, klik untuk melepas' : 'Rem dinamo (short-brake)'}
+      onClick={() => { release(); control.brake(!brake); }}
     >
-      {estop ? 'Lepas' : <i />}
+      {brake ? 'Lepas' : <i />}
     </button>
   );
+
+  const actual = d && online ? d.final_pwm : 0;
 
   return (
     <section className="card movement">
       <div className="card-head">
         <h2 className="card-title">Kendali Pergerakan</h2>
-        <Segmented label="Mode kendali" options={MODES} value={mode} disabled={!sim} onChange={(m) => { sim?.setDriveMode(m); refresh(); }} />
+        <Segmented label="Mode kendali" options={MODES} value={prefs.mode} disabled={!can} onChange={(m) => setPrefs({ mode: m })} />
       </div>
 
       {manual ? (
         <div className="pad">
-          {DIRS.map((d) => (
+          {DIRS.map((b) => (
             <button
-              key={d.id}
+              key={b.id}
               type="button"
-              className={`pad-btn ${d.id}`}
-              disabled={!sim || estop}
-              aria-label={d.label}
-              title={`${d.label} (tahan)`}
-              onPointerDown={() => sim?.setDrive(d.t, d.r)}
-              onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) sim?.setDrive(d.t, d.r); }}
+              className={`pad-btn ${b.id}`}
+              disabled={!can || brake}
+              aria-label={b.label}
+              title={`${b.label} (tahan)`}
+              onPointerDown={(e) => { e.preventDefault(); press(b.cmd); }}
+              onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press(b.cmd); }}
               onKeyUp={release}
               onBlur={release}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <img src={d.icon} alt="" draggable={false} />
+              <img src={b.icon} alt="" draggable={false} />
             </button>
           ))}
-          {stop}
+          {brakeBtn}
         </div>
       ) : (
         <div className="pad-auto">
-          <div className="auto-banner">{estop ? 'E-stop aktif' : 'Mode Otomatis'}</div>
-          {stop}
+          <button type="button" className="auto-banner" disabled={!can || brake} onClick={() => control.autoStart(prefs.autoDuration, prefs.speed, prefs.autoBrake)}>
+            Maju otomatis {prefs.autoDuration} s
+          </button>
+          <div className="pad-auto-row">
+            <button type="button" className="btn" disabled={!can} onClick={() => control.autoStop()}>Hentikan</button>
+            {brakeBtn}
+          </div>
         </div>
       )}
 
-      {sim && manual ? (
-        <label className="speed">
-          <span>Kecepatan (RPM) <b>{limit}</b></span>
-          <input
-            type="range" min={0} max={CONFIG.maxRpm} step={1} value={limit}
-            style={{ backgroundSize: `${(limit / CONFIG.maxRpm) * 100}% 100%` }}
-            onChange={(e) => { sim.setMaxRpm(Number(e.target.value)); refresh(); }}
-          />
-        </label>
-      ) : (
-        <div className="speed">
-          <span>Kecepatan Aktual (RPM) <b>{tel ? actual.toFixed(0) : '—'}</b></span>
-          <div className="speed-bar"><span style={{ width: `${Math.min(100, (actual / CONFIG.maxRpm) * 100)}%` }} /></div>
-        </div>
-      )}
-      {!sim && <p className="movement-note">Hanya aktif di mode Simulator. Alat asli tetap dikendalikan dari remote.</p>}
+      <label className="speed">
+        <span>Kecepatan (PWM) <b>{prefs.speed}</b></span>
+        <input
+          type="range" min={70} max={CONFIG.maxPwm} step={5} value={prefs.speed}
+          style={{ backgroundSize: `${((prefs.speed - 70) / (CONFIG.maxPwm - 70)) * 100}% 100%` }}
+          onChange={(e) => setPrefs({ speed: Number(e.target.value) })}
+        />
+      </label>
+      <div className="speed">
+        <span>PWM ke motor <b>{d && online ? actual : '—'}</b></span>
+        <div className="speed-bar"><span style={{ width: `${(actual / CONFIG.maxPwm) * 100}%` }} /></div>
+      </div>
+      {!can && <p className="movement-note">MQTT belum terhubung, tombol nonaktif. Cek broker di Pengaturan.</p>}
     </section>
   );
 }
