@@ -1,99 +1,152 @@
-# WHEELCARE IoT · Dashboard Monitoring (SMART-WHEEL)
+# WHEELCARE IoT · Smart Wheelchair V3.2
 
-Dashboard web real-time untuk prototipe kursi roda mini SMART-WHEEL (UAS IoT × ML).
-Dashboard **hanya monitoring** — kontrol keselamatan tetap lokal di ESP32.
+Website monitoring dan kendali untuk prototipe kursi roda mini SMART-WHEEL (UAS IoT × Machine Learning).
+ESP32-S3 menjalankan model Random Forest di alat, menulis hasilnya ke Firebase Realtime Database,
+dan website ini membaca hasil itu. Website tidak menjalankan model.
 
-Stack: Vite + React 18 + TypeScript · Recharts · Three.js (@react-three/fiber).
+Demo: https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/
 
-## Menjalankan
+## Tautan
+
+| Apa | Tautan |
+|---|---|
+| Website (GitHub Pages) | https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/ |
+| Repositori | https://github.com/randkurn/Smart-Wheel-Project-IoT-x-ML |
+| Notebook training model (Colab) | https://colab.research.google.com/drive/1Q4uPFf-HIfhhcroqPcl_CnibUmRvBvVI?authuser=1#scrollTo=0b2aff6b |
+| Desain UI (Figma) | https://www.figma.com/design/3jsHfU9YIiZDpOq27E3KV6/Untitled?node-id=0-1&t=onJeTbobgwmHDc62-1 |
+| Firebase Realtime Database | https://iot-ml-cihuyasik-default-rtdb.asia-southeast1.firebasedatabase.app/ |
+| Broker MQTT (WebSocket) | `wss://broker.emqx.io:8084/mqtt` |
+
+## Arsitektur
+
+```
+Remote ESP32-C3 ── ESP-NOW ──► ESP32-S3 ◄── ToF kiri/kanan, MPU6050, encoder
+                                 │  RF 30 pohon (C++) + adaptive speed limiter
+                                 ├── UART ──► Arduino UNO ──► TB6612FNG ──► 2 motor DC
+                                 ├── tulis ──► Firebase RTDB  /wheelchair/live, /wheelchair/recordings
+                                 └── terima ◄── MQTT cmd/*  (broker EMQX)
+
+Website ── baca ──► Firebase RTDB
+Website ── kirim ─► MQTT cmd/*
+```
+
+Alur prediksi di ESP32-S3: sensor dibaca 10 Hz, 10 sampel masuk satu jendela, model menghitung 5 fitur
+lalu memilih kelas jalan. Hysteresis menahan kelas: turun ke kelas lebih rusak butuh 4 jendela berturut-turut
+(confidence minimal 60%), naik kembali ke normal butuh 15 jendela. Batas PWM per kelas: normal 185,
+bergelombang 130, berlubang 90. Model hanya menilai saat kursi maju dengan encoder ≥150 pulsa/s; di luar itu
+kelas ditahan normal.
+
+## Halaman
+
+| Rute | Isi |
+|---|---|
+| `#/` Dashboard | Kondisi jalan, kendali cepat, event terbaru, 5 fitur model, pembatas kecepatan, tren real-time |
+| `#/kendali` Kendali | D-pad (tahan untuk jalan), keyboard WASD/panah, joystick, mode otomatis, rem dinamo, saklar adaptive limiter, rekam dataset, visual 3D |
+| `#/sensor` Sensor | ToF, encoder, IMU, kemiringan, info sistem, visual 3D kursi |
+| `#/ml` Evaluasi ML | Metrik model V3.2 dari notebook: confusion matrix, per kelas, train/val/test/LOPO, perbandingan 9 model, pemilihan fitur, uji 12 skenario |
+| `#/history` Histori | Prediksi ML per tanggal dan model yang dipakai, rekaman dataset dari Firebase (unduh CSV 20 kolom), log event |
+| `#/settings` Pengaturan | Sumber data (Firebase atau simulator), path database, broker MQTT, cek koneksi |
+
+Firebase hanya menyimpan snapshot terakhir. Histori ML per tanggal dicatat oleh browser yang membuka website
+(localStorage, 60 hari), jadi tiap perangkat punya catatannya sendiri.
+
+## Data Firebase
+
+`/wheelchair/live` ditimpa ESP32-S3 setiap detik. Field yang dipakai website:
+
+| Kelompok | Field |
+|---|---|
+| Status | `device_id`, `uptime_ms`, `uno_online`, `tof_valid`, `is_moving`, `adaptive_enabled`, `brake_manual` |
+| Prediksi | `road_class` (`normal`/`bergelombang`/`berlubang`), `confidence` (0–100), `window_fill` |
+| Motor | `user_pwm`, `target_max_pwm`, `max_pwm`, `final_pwm`, `motor_status`, `control_source` |
+| Fitur model | `f_tof_std_max`, `f_tof_std_mean`, `f_acc_std_mag`, `f_ori_mag`, `f_acc_per_speed` |
+| Sensor mentah | `tof_kiri_mean`, `tof_kanan_mean`, `raw_tof_kiri_std`, `raw_tof_kanan_std`, `raw_ax_std`, `raw_ay_std`, `raw_az_std`, `raw_pitch_mean`, `raw_roll_mean`, `raw_enc_speed_avg` |
+| Rekam | `rec_active`, `rec_count`, `rec_uploading`, `rec_status` |
+
+Website menganggap alat offline kalau `uptime_ms` tidak berubah lebih dari 4,5 detik.
+
+`/wheelchair/recordings/<sesi>` berisi `meta` (label, jumlah sampel, chunk) dan `chunks` berupa CSV 10 Hz.
+
+## Perintah MQTT
+
+Semua topik memakai prefix `sw_v3_cihuyasik_9737/`.
+
+| Topik | Payload | QoS |
+|---|---|---|
+| `cmd/drive` | `{"cmd":"MAJU","speed":140}` (`MAJU`, `MUNDUR`, `KIRI`, `KANAN`, `STOP`) | 0 |
+| `cmd/servo` | `{"angle":90}` rem aktif, `{"angle":0}` rem lepas | 1 |
+| `cmd/auto` | `{"action":"start","duration":5,"speed":140,"brake":true}` atau `{"action":"stop"}` | 1 |
+| `cmd/adaptive` | `{"enabled":true}` | 1 |
+| `cmd/record` | `{"action":"start","label":"normal","session":"normal_20261214..."}` atau `{"action":"stop"}` | 1 |
+
+Firmware tidak menghentikan motor sendiri kalau perintah web berhenti datang. Karena itu website mengirim
+`STOP` saat tombol dilepas, jendela kehilangan fokus, tab disembunyikan, atau pengguna pindah halaman.
+Remote ESP32-C3 menang atas website selama 1,5 detik setelah tombol remote terakhir ditekan.
+
+## Model V3.2
+
+Random Forest 30 pohon, kedalaman maks 6, min 8 sampel per daun, 56,4 KB setelah diekspor ke C++.
+
+| Data uji (840 sampel) | Nilai |
+|---|---|
+| Accuracy | 0,9798 |
+| Precision (macro) | 0,9822 |
+| Recall (macro) | 0,9789 |
+| F1 (macro) | 0,9804 |
+| F1 LOPO (kecepatan tak terlihat) | 0,9651 |
+
+Dataset: 4.176 baris dari 9 file rekaman (3 kelas × PWM 105/135/165). Pembagian train 2.411 (2.829 setelah SMOTE),
+validasi 745, test 840. Rincian lengkap ada di halaman Evaluasi ML dan notebook Colab.
+
+Catatan: notebook mencetak teks "Normal->Berlubang 0/237", padahal confusion matrix-nya berisi 2 sampel
+normal yang terbaca berlubang. Website memakai angka dari matriks.
+
+## Menjalankan lokal
+
+Butuh Node.js 20.
 
 ```bash
-npm install
-cp .env.example .env    # opsional; default VITE_DATA_SOURCE=simulator
-npm run dev             # http://localhost:5173
-npm run build           # typecheck + build produksi ke dist/
+npm ci
+npm run dev        # http://localhost:5173
+npm run build      # cek tipe + build ke dist/
 ```
 
-Tanpa hardware, dashboard memakai **simulator telemetri** (`src/data/simulator.ts`):
-IMU 100 Hz → 10 Hz, 3 kelas lintasan bergantian tiap 12 s, prediksi **dummy**, ToF sweep ±60°,
-dan FSR dengan episode beban tidak seimbang. Paksa jenis lintasan dan **Putus data** (uji STALE)
-ada di Dashboard → **Detail sensor & perangkat**.
+Tanpa `.env`, website langsung memakai Firebase dan broker proyek V3.2. Untuk mengganti, salin `.env.example`
+ke `.env` lalu isi nilainya. Pengguna juga bisa mengubahnya dari halaman Pengaturan; nilai itu tersimpan di browser.
 
-Kartu **Kendali Pergerakan** (panah, stop, batas RPM) hanya menggerakkan simulator. Pada sumber MQTT/Firebase
-tombolnya nonaktif, karena dashboard tidak mengirim perintah ke alat.
+Mode simulator membuat data tiruan berformat sama dengan `/wheelchair/live`, jadi kamu bisa mencoba
+semua halaman tanpa alat. Pilih di Pengaturan → Sumber data → Simulator.
 
-## Data Fitur
+## Deploy ke GitHub Pages
 
-Panel ini memakai `features` pada payload telemetri (boleh juga di level teratas):
-`tof_kiri_std`, `tof_kanan_std` (mm), `ax_std`, `ay_std`, `az_std` (LSB), `pitch_mean`, `roll_mean` (°), `enc_speed_avg`.
-Selain dua nilai ToF, yang tidak dikirim dihitung dari telemetri 10 Hz (jendela 1 s), jadi hanya perkiraan dan bisa berbeda
-dari nilai di ESP32. Nilai ToF yang tidak dikirim tampil sebagai "—". Lihat `src/data/features.ts`.
+Workflow `.github/workflows/deploy.yml` membangun dan menerbitkan website setiap ada push ke `main`.
 
-## Pengaturan koneksi (`/settings`)
+1. Buka repositori di GitHub → Settings → Pages.
+2. Pada Build and deployment → Source, pilih **GitHub Actions**.
+3. Push ke `main`, lalu pantau tab Actions. Setelah hijau, website tampil di
+   https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/
 
-Pilih sumber data, isi koneksinya, klik **Cek koneksi**, lalu **Simpan & terapkan**.
-Pengaturan tersimpan di localStorage browser; nilai awal dari `.env`.
+Website memakai `base: './'` dan HashRouter (`/#/kendali`), jadi refresh di halaman mana pun tidak menghasilkan 404.
+Kalau ingin konfigurasi lain saat build, isi Settings → Secrets and variables → Actions → Variables
+dengan nama yang sama seperti di `.env.example` (`VITE_FIREBASE_DATABASE_URL`, `VITE_MQTT_URL`, dan seterusnya).
 
-| Sumber | Untuk apa | Yang dicek |
-|---|---|---|
-| Simulator | Pengembangan tanpa alat | — |
-| MQTT | Demo real-time di jaringan lokal | broker → subscribe → pesan telemetri (Hz, device_id, field) → prediksi ML |
-| Firebase | Data dari bridge, bisa diakses dari mana saja | config → `.info/connected` → `/devices/{id}/telemetry/latest`, prediksi, `model_info` |
+## Keamanan
 
-Browser hanya bisa MQTT lewat **WebSocket**. Untuk Mosquitto, tambahkan di `mosquitto.conf`:
+- API key Firebase web memang tampil di browser. Yang melindungi data adalah Security Rules. Batasi tulis ke
+  `/wheelchair` hanya untuk alat (misalnya lewat Firebase Auth) dan buka baca saja untuk website.
+- `broker.emqx.io` adalah broker publik. Siapa pun yang tahu prefix topik bisa mengirim perintah ke kursi.
+  Untuk pemakaian di luar demo, pakai broker sendiri dengan username/password dan ACL per topik.
+- Rem dinamo dan pembatas kecepatan berjalan di ESP32-S3. Website hanya meminta; keputusan akhir tetap di alat.
 
-```
-listener 1883
-listener 9001
-protocol websockets
-allow_anonymous false
-password_file /etc/mosquitto/passwd
-```
-
-ESP32 tetap memakai port 1883; dashboard memakai `ws://<ip-broker>:9001`.
-Kalau dashboard dibuka lewat HTTPS, broker wajib `wss://`.
-Kredensial di Setting tersimpan di browser — pakai akun broker yang hanya boleh subscribe.
-
-## Struktur
+## Struktur kode
 
 ```
 src/
-  types/contract.ts        Kontrak data (telemetry, prediction, control, seat_status, events, model_info)
-  config.ts                Ambang: stale 1,5 s, zona ToF, cap kecepatan 100/60/40/30/0 %
-  data/
-    source.ts              Interface DataSource/DataSink
-    simulator.ts           Simulator telemetri (T04)
-    mqttSource.ts          Sumber MQTT over WebSocket
-    firebaseSource.ts      Sumber Firebase Realtime Database
-    normalize.ts           Payload mentah -> tipe kontrak (toleran field lama)
-    connectionTest.ts      Cek koneksi untuk halaman Setting
-    features.ts            Fitur sensor mentah & fitur input model
-    store.ts               Store global + buffer 30 s
-  hooks/useFreshness.ts    Logika online / stale / offline (SW-11)
-  components/
-    cards/   SurfaceCard (SW-01), MotorSpeedCard (SW-02), VibrationPanel (SW-03),
-             DeviceStatusCard (SW-04), SystemInfoPanel (SW-08), EventList,
-             MovementCard, SensorPanel, SimulatorCard
-    ui/      Segmented (switch), Sparkline
-    charts/  AccelChart (SW-05)
-    visual/  TofRadar (SW-06), Wheelchair3D (SW-07)
-  pages/     DashboardPage, MlEvalPage (SW-09, placeholder), HistoryPage (SW-10), SettingsPage
-  settings.ts              Pengaturan koneksi (localStorage)
+  config.ts, model.ts, settings.ts   konstanta, data evaluasi model, pengaturan koneksi
+  data/       store, sumber Firebase, simulator, kendali MQTT, histori ML, CSV
+  hooks/      kesegaran data, preferensi kendali, tahan-untuk-jalan
+  components/ kartu dashboard, grafik, visual 3D, layout
+  pages/      enam halaman di atas
 ```
 
-## Pembagian komponen (sesuai sheet tugas)
-
-| Area | Berkas |
-|---|---|
-| Frontend Lead | `layout/*`, `SurfaceCard`, `MotorSpeedCard`, `DeviceStatusCard`, `SystemInfoPanel` |
-| Frontend Data Viz | `AccelChart`, `VibrationPanel`, `pages/MlEvalPage` |
-| Frontend Visual | `TofRadar`, `Wheelchair3D` |
-| Backend/DB | ganti `firebaseSource.ts` — cukup panggil `sink.*` dengan payload sesuai `contract.ts` |
-
-## Catatan kontrak
-
-- Ultrasonik diganti ToF: `tof_mm`, `tof_ok`, `tof_zone`, plus `tof_angle_deg` (null bila ToF 1 titik).
-  Radar saat ini mengasumsikan **1 titik + servo sweep** — sesuaikan setelah T03.
-- `vib.rms` / `vib.peak` diasumsikan dihitung bridge dari IMU 100 Hz (jendela 1 s),
-  karena data 10 Hz tidak cukup untuk RMS getaran yang akurat.
-- Belum ada ML: prediksi dari simulator berlabel `model_version: "sim-0.1"` dan kartu diberi tanda *dummy*.
+Desain UI: WHEELCARE oleh Nayla (Figma). Stack: Vite 6, React 18, TypeScript, Recharts, Three.js, Firebase SDK, MQTT.js.
