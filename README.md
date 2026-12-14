@@ -4,13 +4,13 @@ Website monitoring dan kendali untuk prototipe kursi roda mini SMART-WHEEL (UAS 
 ESP32-S3 menjalankan model Random Forest di alat, menulis hasilnya ke Firebase Realtime Database,
 dan website ini membaca hasil itu. Website tidak menjalankan model.
 
-Demo: https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/
+Demo: https://randkurn.xyz/nfs (dialihkan ke https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/)
 
 ## Tautan
 
 | Apa | Tautan |
 |---|---|
-| Website (GitHub Pages) | https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/ |
+| Website (GitHub Pages) | https://randkurn.xyz/nfs |
 | Repositori | https://github.com/randkurn/Smart-Wheel-Project-IoT-x-ML |
 | Notebook training model (Colab) | https://colab.research.google.com/drive/1Q4uPFf-HIfhhcroqPcl_CnibUmRvBvVI?authuser=1#scrollTo=0b2aff6b |
 | Desain UI (Figma) | https://www.figma.com/design/3jsHfU9YIiZDpOq27E3KV6/Untitled?node-id=0-1&t=onJeTbobgwmHDc62-1 |
