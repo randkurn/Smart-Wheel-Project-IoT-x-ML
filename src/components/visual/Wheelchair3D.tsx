@@ -24,7 +24,7 @@ const C = {
   body: '#d7dde5',
   seat: '#3f6fa8',
   back: '#8a929e',
-  arm: '#3f9a98',
+  arm: '#3f95a0',
   foot: '#5fbf9a',
   caster: '#d9a63a',
   bumper: '#d1612a',
@@ -186,7 +186,7 @@ export default function Wheelchair3D({ height = 260 }: { height?: number }) {
             <ambientLight intensity={0.55} />
             <directionalLight position={[1, 2, 1]} intensity={1.2} castShadow />
             <directionalLight position={[-1, 1, -1]} intensity={0.35} />
-            <gridHelper args={[1.4, 28, '#3aa69b', '#14655d']} />
+            <gridHelper args={[1.4, 28, '#3aa0a8', '#146068']} />
             <Chair live={live} />
             <OrbitControls target={[0, 0.17, 0]} enablePan={false} minDistance={0.4} maxDistance={1.8} />
           </Suspense>

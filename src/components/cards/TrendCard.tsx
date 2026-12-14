@@ -4,10 +4,10 @@ import { useDashboard } from '../../data/store';
 import TrendChart, { ChartLegend, type Series } from '../charts/TrendChart';
 
 const METRICS: { id: string; label: string; series: Series; domain?: [number, number] }[] = [
-  { id: 'conf', label: 'Confidence', series: { key: 'conf', name: 'Confidence', color: '#0d9488', unit: '%', digits: 1 }, domain: [0, 100] },
-  { id: 'tof', label: 'Gejolak ToF', series: { key: 'tofMax', name: 'tof_std_max', color: '#0d9488', unit: 'mm', digits: 2 } },
-  { id: 'acc', label: 'Getaran/kecepatan', series: { key: 'accSpd', name: 'acc_std_per_speed', color: '#0d9488', digits: 2 } },
-  { id: 'pwm', label: 'PWM motor', series: { key: 'finalPwm', name: 'PWM final', color: '#0d9488', digits: 0 }, domain: [0, 185] },
+  { id: 'conf', label: 'Confidence', series: { key: 'conf', name: 'Confidence', color: '#0a9396', unit: '%', digits: 1 }, domain: [0, 100] },
+  { id: 'tof', label: 'Gejolak ToF', series: { key: 'tofMax', name: 'tof_std_max', color: '#0a9396', unit: 'mm', digits: 2 } },
+  { id: 'acc', label: 'Getaran/kecepatan', series: { key: 'accSpd', name: 'acc_std_per_speed', color: '#0a9396', digits: 2 } },
+  { id: 'pwm', label: 'PWM motor', series: { key: 'finalPwm', name: 'PWM final', color: '#0a9396', digits: 0 }, domain: [0, 185] },
 ];
 
 export default function TrendCard() {

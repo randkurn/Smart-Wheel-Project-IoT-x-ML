@@ -44,8 +44,8 @@ export default function TrendChart({ data, series, height = 220, bands = true, y
             <ReferenceArea key={i} x1={s.x1} x2={s.x2} fill={ROAD_META[s.cls].bar} fillOpacity={s.cls === 'normal' ? 0.07 : 0.14} strokeOpacity={0} ifOverflow="hidden" />
           ))}
           <CartesianGrid stroke="#dfe9e8" vertical={false} />
-          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtClock} tick={{ fontSize: 11, fill: '#5b7d79' }} tickLine={false} axisLine={{ stroke: '#b9cfcc' }} minTickGap={40} />
-          <YAxis domain={yDomain} tick={{ fontSize: 11, fill: '#5b7d79' }} tickLine={false} axisLine={false} width={48} allowDecimals />
+          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtClock} tick={{ fontSize: 11, fill: '#5b7c84' }} tickLine={false} axisLine={{ stroke: '#b9cfcc' }} minTickGap={40} />
+          <YAxis domain={yDomain} tick={{ fontSize: 11, fill: '#5b7c84' }} tickLine={false} axisLine={false} width={48} allowDecimals />
           <Tooltip
             isAnimationActive={false}
             labelFormatter={(t: number, items) => {
@@ -57,7 +57,7 @@ export default function TrendChart({ data, series, height = 220, bands = true, y
               return [`${v.toFixed(s?.digits ?? 1)}${s?.unit ? ` ${s.unit}` : ''}`, name];
             }}
             contentStyle={{ borderRadius: 8, borderColor: '#9fd1cb', fontSize: 12 }}
-            cursor={{ stroke: '#3d6b66', strokeDasharray: '3 3' }}
+            cursor={{ stroke: '#3d6670', strokeDasharray: '3 3' }}
           />
           {series.map((s) => (
             <Line key={s.key} dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} isAnimationActive={false} />

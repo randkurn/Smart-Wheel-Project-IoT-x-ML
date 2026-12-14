@@ -43,7 +43,7 @@ function Confusion() {
             {row.map((v, j) => {
               const a = v / max;
               return (
-                <div key={j} role="cell" className={`cm-cell${i === j ? ' diag' : ''}`} style={{ background: `rgba(13, 148, 136, ${0.06 + a * 0.84})`, color: a > 0.5 ? '#fff' : 'var(--ink)' }}
+                <div key={j} role="cell" className={`cm-cell${i === j ? ' diag' : ''}`} style={{ background: `rgba(11, 138, 146, ${0.06 + a * 0.84})`, color: a > 0.5 ? '#fff' : 'var(--ink)' }}
                   title={`${ROAD_META[ROAD_CLASSES[i]].label} terbaca ${ROAD_META[ROAD_CLASSES[j]].label}: ${v} dari ${total}`}>
                   <b>{v}</b><small>{((v / total) * 100).toFixed(1)}%</small>
                 </div>

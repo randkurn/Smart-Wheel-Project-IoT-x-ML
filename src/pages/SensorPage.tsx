@@ -9,19 +9,19 @@ import { fmtInt, fmtUptime } from '../format';
 const Wheelchair3D = lazy(() => import('../components/visual/Wheelchair3D'));
 
 const IMU: Series[] = [
-  { key: 'ax', name: 'ax_std', color: '#0d9488', unit: 'LSB', digits: 0 },
+  { key: 'ax', name: 'ax_std', color: '#0a9396', unit: 'LSB', digits: 0 },
   { key: 'ay', name: 'ay_std', color: '#d97706', unit: 'LSB', digits: 0 },
   { key: 'az', name: 'az_std', color: '#4f46e5', unit: 'LSB', digits: 0 },
 ];
 const TOF: Series[] = [
-  { key: 'tofL', name: 'ToF kiri', color: '#0d9488', unit: 'mm', digits: 1 },
+  { key: 'tofL', name: 'ToF kiri', color: '#0a9396', unit: 'mm', digits: 1 },
   { key: 'tofR', name: 'ToF kanan', color: '#d97706', unit: 'mm', digits: 1 },
 ];
 const TILT: Series[] = [
-  { key: 'pitch', name: 'pitch_mean', color: '#0d9488', unit: '°', digits: 2 },
+  { key: 'pitch', name: 'pitch_mean', color: '#0a9396', unit: '°', digits: 2 },
   { key: 'roll', name: 'roll_mean', color: '#d97706', unit: '°', digits: 2 },
 ];
-const ENC: Series[] = [{ key: 'enc', name: 'enc_speed_avg', color: '#0d9488', unit: 'p/s', digits: 0 }];
+const ENC: Series[] = [{ key: 'enc', name: 'enc_speed_avg', color: '#0a9396', unit: 'p/s', digits: 0 }];
 
 /** Batas tampilan bar ToF (mm). Lantai ±35 mm, lubang terbaca lebih jauh. */
 const TOF_RANGE = 160;
