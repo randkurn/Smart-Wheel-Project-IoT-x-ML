@@ -17,7 +17,7 @@ let sim: LiveSimulator | null = null;
 
 export function mqttOptions(m: MqttSettings) {
   return {
-    clientId: `wheelcare_web_${Math.random().toString(16).slice(2, 10)}`,
+    clientId: `sukajalan_web_${Math.random().toString(16).slice(2, 10)}`,
     username: m.username || undefined,
     password: m.password || undefined,
     reconnectPeriod: 3000,

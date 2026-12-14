@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import logo from '../../assets/logo.png';
+import logo from '../../assets/logo.svg';
 import { useDashboard } from '../../data/store';
 import { useFreshness } from '../../hooks/useFreshness';
 
@@ -27,7 +27,7 @@ export default function Topbar({ title }: { title: string }) {
     <header className="topbar">
       <img className="logo" src={logo} alt="" />
       <div>
-        <div className="brand">WHEELCARE IoT</div>
+        <div className="brand" aria-label="SukaJalan"><span className="brand-suka">Suka</span><span className="brand-jalan">Jalan</span></div>
         <h1>{title}</h1>
       </div>
       <div className="topbar-status">

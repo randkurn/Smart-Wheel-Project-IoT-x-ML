@@ -1,4 +1,4 @@
-# WHEELCARE IoT · Smart Wheelchair V3.2
+# SukaJalan · Smart Wheelchair V3.2
 
 Website monitoring dan kendali untuk prototipe kursi roda mini SMART-WHEEL (UAS IoT × Machine Learning).
 ESP32-S3 menjalankan model Random Forest di alat, menulis hasilnya ke Firebase Realtime Database,
@@ -20,11 +20,12 @@ Demo: https://randkurn.xyz/nfs (dialihkan ke https://randkurn.xyz/Smart-Wheel-Pr
 ## Arsitektur
 
 ```
-Remote ESP32-C3 ── ESP-NOW ──► ESP32-S3 ◄── ToF kiri/kanan, MPU6050, encoder
-                                 │  RF 30 pohon (C++) + adaptive speed limiter
-                                 ├── UART ──► Arduino UNO ──► TB6612FNG ──► 2 motor DC
-                                 ├── tulis ──► Firebase RTDB  /wheelchair/live, /wheelchair/recordings
-                                 └── terima ◄── MQTT cmd/*  (broker EMQX)
+2× VL53L0X + MPU6050 ──► Arduino UNO ── 10 Hz ──► ESP32-S3 ◄── ESP-NOW ── Remote ESP32-C3
+                                                     │  RF 30 pohon (C++) + adaptive speed limiter
+                                  encoder roda ──────┤
+                                                     ├──► TB6612FNG ──► 2 dinamo (+ rem elektronik)
+                                                     ├──► Firebase RTDB  /wheelchair/live, /wheelchair/recordings
+                                                     └──◄ MQTT cmd/*  (broker EMQX)
 
 Website ── baca ──► Firebase RTDB
 Website ── kirim ─► MQTT cmd/*
@@ -160,4 +161,4 @@ src/
   pages/      enam halaman di atas
 ```
 
-Desain UI: WHEELCARE oleh Nayla (Figma). Stack: Vite 6, React 18, TypeScript, Recharts, Three.js, Firebase SDK, MQTT.js.
+Desain UI awal: WHEELCARE oleh Nayla (Figma). Stack: Vite 6, React 18, TypeScript, Recharts, Three.js, Firebase SDK, MQTT.js.

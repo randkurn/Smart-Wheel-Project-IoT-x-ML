@@ -1,4 +1,4 @@
-/* WHEELCARE IoT — tema dari desain Figma (teal di atas putih, font Alexandria) */
+/* SukaJalan: tema dari desain Figma WHEELCARE (teal-cyan di atas putih, font Alexandria) */
 :root {
   --teal: #0b8a92;
   --teal-soft: rgba(11, 138, 146, 0.25);
@@ -89,7 +89,9 @@ ul { padding: 0; list-style: none; }
 
 .topbar { display: flex; align-items: center; gap: 13px; min-height: 88px; padding: 12px 24px 4px; background: var(--bg); position: sticky; top: 0; z-index: 10; color: var(--teal); }
 .logo { width: 56px; height: 56px; flex: none; }
-.brand { font-size: 22px; font-weight: 800; }
+.brand { font-size: 24px; font-weight: 600; line-height: 1.15; }
+.brand-suka { color: var(--teal); }
+.brand-jalan { color: var(--ink); }
 .topbar h1 { font-size: 16px; font-weight: 500; }
 .topbar-status { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .badge { border: 2px solid var(--teal); border-radius: 18px; padding: 1.5px 13px; font-size: 13.5px; font-weight: 500; color: var(--ink); background: var(--bg); white-space: nowrap; }
@@ -469,7 +471,7 @@ textarea.input:focus { height: 92px; }
   .nav-short { display: block; font-size: 11px; line-height: 1.2; white-space: nowrap; }
   .topbar { position: static; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px 4px; min-height: 0; }
   .logo { width: 40px; height: 40px; }
-  .brand { font-size: 18px; }
+  .brand { font-size: 20px; }
   .topbar h1 { font-size: 14px; }
   .topbar-status { width: 100%; margin-left: 0; justify-content: flex-start; gap: 8px; }
   .badge { font-size: 12px; padding: 2px 12px; }
