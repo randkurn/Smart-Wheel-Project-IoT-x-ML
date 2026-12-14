@@ -6,10 +6,10 @@
  * saat tombol dilepas, tab berpindah, atau koneksi putus.
  */
 import mqtt, { type MqttClient } from 'mqtt';
-import { topics, type AppSettings, type MqttSettings } from '../settings';
-import type { DriveCmd } from '../types/live';
+import { stateTopic, topics, type AppSettings, type MqttSettings } from '../settings';
+import { ROAD_CLASSES, type DriveCmd, type RoadClass } from '../types/live';
 import type { LiveSimulator } from './simulator';
-import { addEvent, setLink } from './store';
+import { addEvent, setFast, setLink } from './store';
 
 let client: MqttClient | null = null;
 let prefix = '';
@@ -20,7 +20,8 @@ export function mqttOptions(m: MqttSettings) {
     clientId: `sukajalan_web_${Math.random().toString(16).slice(2, 10)}`,
     username: m.username || undefined,
     password: m.password || undefined,
-    reconnectPeriod: 3000,
+    keepalive: 15,
+    reconnectPeriod: 1000,
     connectTimeout: 8000,
     clean: true,
   };
@@ -47,10 +48,41 @@ export function startControl(s: AppSettings, simulator: LiveSimulator | null) {
   setLink('mqtt', 'connecting');
   const c = mqtt.connect(url, mqttOptions(s.mqtt));
   client = c;
-  c.on('connect', () => { if (client === c) setLink('mqtt', 'ok'); });
+  c.on('connect', () => {
+    if (client !== c) return;
+    setLink('mqtt', 'ok');
+    c.subscribe(stateTopic(prefix), { qos: 0 });
+  });
+  c.on('message', (topic, msg) => { if (client === c && topic === stateTopic(prefix)) onState(msg.toString()); });
   c.on('reconnect', () => { if (client === c) setLink('mqtt', 'connecting'); });
   c.on('close', () => { if (client === c) setLink('mqtt', 'connecting'); });
   c.on('error', (e) => { if (client === c) setLink('mqtt', 'error', e.message); });
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+
+/** Pesan {prefix}/state dari ESP32-S3: {cmd, pwm, max_pwm, cls, conf, brake, src, t, ack_t?}. */
+function onState(raw: string) {
+  let m: Record<string, unknown>;
+  try { m = JSON.parse(raw); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  const cls = str(m.cls)?.toLowerCase();
+  const ack = num(m.ack_t);
+  const now = Date.now();
+  // ack_t adalah t dari perintah drive kita (jam browser); abaikan nilai yang tidak masuk akal
+  const latency = ack != null && now - ack >= 0 && now - ack < 10_000 ? now - ack : undefined;
+  setFast({
+    at: now,
+    cmd: str(m.cmd)?.toUpperCase(),
+    pwm: num(m.pwm),
+    maxPwm: num(m.max_pwm),
+    cls: cls && (ROAD_CLASSES as string[]).includes(cls) ? (cls as RoadClass) : undefined,
+    conf: num(m.conf),
+    brake: typeof m.brake === 'boolean' ? m.brake : typeof m.brake === 'number' ? m.brake !== 0 : undefined,
+    src: str(m.src)?.toUpperCase(),
+    latency,
+  });
 }
 
 /** true bila perintah terkirim (atau diterima simulator). */
@@ -68,7 +100,8 @@ export function canControl() {
 export const control = {
   drive(cmd: DriveCmd, speed: number) {
     sim?.drive(cmd, speed);
-    return publish('drive', { cmd, speed: cmd === 'STOP' ? 0 : Math.round(speed) }, 0);
+    // t: jam browser, dikembalikan firmware sebagai ack_t di topik state untuk mengukur latensi
+    return publish('drive', { cmd, speed: cmd === 'STOP' ? 0 : Math.round(speed), t: Date.now() }, 0);
   },
   brake(on: boolean) {
     sim?.servo(on ? 90 : 0);

@@ -12,6 +12,7 @@ import { control } from '../data/control';
 import { useDashboard } from '../data/store';
 import { useControlPrefs } from '../hooks/useControlPrefs';
 import { useDrive } from '../hooks/useDrive';
+import { useNow } from '../hooks/useNow';
 import { ROAD_CLASSES, type DriveCmd, type RoadClass } from '../types/live';
 
 const Wheelchair3D = lazy(() => import('../components/visual/Wheelchair3D'));
@@ -231,9 +232,19 @@ export default function ControlPage() {
   const can = useCanControl();
   const [prefs, setPrefs] = useControlPrefs();
   const [mode, setMode] = useState<Mode>('dpad');
-  const brake = d?.brake_manual ?? false;
-  const remote = online && (d?.control_source === 'REMOTE' || d?.control_source === 'FISIK');
+  const fastRaw = useDashboard((s) => s.fast);
+  const now = useNow(500);
+  // Status MQTT {prefix}/state (±0,1 s) dipakai bila baru; selain itu Firebase /live (±1 s)
+  const fast = fastRaw && now - fastRaw.at < 3000 ? fastRaw : null;
+  const brake = fast?.brake ?? d?.brake_manual ?? false;
+  const src = fast?.src ?? d?.control_source;
+  const remote = (online || fast != null) && (src === 'REMOTE' || src === 'FISIK');
   const v = d && online ? d : null;
+  const motor = fast?.cmd ?? v?.motor_status;
+  const pwm = fast?.pwm ?? v?.final_pwm;
+  const maxPwm = fast?.maxPwm ?? v?.max_pwm;
+  const cls = fast?.cls ?? v?.road_class;
+  const conf = fast?.conf ?? v?.confidence;
 
   return (
     <main className="content">
@@ -288,12 +299,13 @@ export default function ControlPage() {
             </label>
             {d && !d.adaptive_enabled && <p className="note bad-text">Limiter mati: kursi bisa melaju PWM penuh di jalan rusak.</p>}
           </Card>
-          <Card title="Respons Alat" subtitle="Dari /wheelchair/live, ±1 detik" stale={d != null && !online}>
+          <Card title="Respons Alat" subtitle={fast ? 'Dari MQTT state, ±0,1 detik' : 'Dari /wheelchair/live, ±1 detik'} stale={!fast && d != null && !online}>
             <dl className="kv">
-              <dt>Gerak motor</dt><dd>{v ? MOTOR_LABEL[v.motor_status] ?? v.motor_status : '—'}</dd>
-              <dt>PWM ke motor</dt><dd className="mono">{v ? `${v.final_pwm} / batas ${v.max_pwm}` : '—'}</dd>
-              <dt>Kondisi jalan</dt><dd>{v ? <b style={{ color: ROAD_META[v.road_class].color }}>{ROAD_META[v.road_class].label} · {v.confidence.toFixed(0)}%</b> : '—'}</dd>
-              <dt>Sumber kendali</dt><dd>{v ? controlSourceLabel(v.control_source) : '—'}</dd>
+              <dt>Gerak motor</dt><dd>{motor ? MOTOR_LABEL[motor] ?? motor : '—'}</dd>
+              <dt>PWM ke motor</dt><dd className="mono">{pwm != null ? `${pwm} / batas ${maxPwm ?? '—'}` : '—'}</dd>
+              <dt>Kondisi jalan</dt><dd>{cls ? <b style={{ color: ROAD_META[cls].color }}>{ROAD_META[cls].label}{conf != null ? ` · ${conf.toFixed(0)}%` : ''}</b> : '—'}</dd>
+              <dt>Sumber kendali</dt><dd>{src && (fast || v) ? controlSourceLabel(src) : '—'}</dd>
+              {fast?.latency != null && <><dt>Latensi</dt><dd className="mono">{fast.latency} ms</dd></>}
             </dl>
           </Card>
         </div>

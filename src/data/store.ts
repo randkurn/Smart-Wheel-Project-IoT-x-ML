@@ -34,6 +34,21 @@ export interface LivePoint {
   enc: number;
 }
 
+/** Status cepat dari topik MQTT {prefix}/state, bila firmware mengirimnya. */
+export interface FastState {
+  /** Jam browser saat pesan diterima */
+  at: number;
+  cmd?: string;
+  pwm?: number;
+  maxPwm?: number;
+  cls?: RoadClass;
+  conf?: number;
+  brake?: boolean;
+  src?: string;
+  /** Pulang-pergi perintah drive terakhir (ms), dari ack_t */
+  latency?: number;
+}
+
 export interface DashboardState {
   source: DataSourceKind;
   live: LiveData | null;
@@ -48,6 +63,7 @@ export interface DashboardState {
   /** Jumlah snapshot bergerak per kelas sejak halaman dibuka */
   sessionCounts: Record<RoadClass, number>;
   link: { firebase: LinkState; mqtt: LinkState; firebaseError?: string; mqttError?: string };
+  fast: FastState | null;
 }
 
 const MAX_EVENTS = 200;
@@ -62,6 +78,7 @@ const initialState = (): DashboardState => ({
   events: [],
   sessionCounts: { normal: 0, bergelombang: 0, berlubang: 0 },
   link: { firebase: 'off', mqtt: 'off' },
+  fast: null,
 });
 
 let state: DashboardState = initialState();
@@ -87,6 +104,10 @@ let seq = 0;
 export function addEvent(type: string, severity: Severity, message: string) {
   const e: DeviceEvent = { id: `${Date.now()}-${seq++}`, t: Date.now(), type, severity, message };
   set({ events: [e, ...state.events].slice(0, MAX_EVENTS) });
+}
+
+export function setFast(f: Omit<FastState, 'latency'> & { latency?: number }) {
+  set({ fast: { ...f, latency: f.latency ?? state.fast?.latency } });
 }
 
 export function setLink(kind: 'firebase' | 'mqtt', value: LinkState, error?: string) {

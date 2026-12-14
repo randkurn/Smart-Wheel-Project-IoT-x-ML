@@ -106,5 +106,8 @@ export const topics = (prefix: string) => ({
   record: `${prefix}/cmd/record`,
 });
 
+/** Status ringkas ESP32-S3 -> website (5-10 Hz). Firmware lama tidak mengirimnya; website kembali ke Firebase. */
+export const stateTopic = (prefix: string) => `${prefix}/state`;
+
 /** Path Firebase tanpa garis miring di awal/akhir. */
 export const cleanPath = (p: string) => p.trim().replace(/^\/+|\/+$/g, '');

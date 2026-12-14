@@ -368,6 +368,7 @@ ul { padding: 0; list-style: none; }
 .brake-btn span { font-size: 12px; opacity: 0.85; }
 .brake-btn:hover:not(:disabled) { background: #7c0a0a; }
 .brake-btn.on { background: #fff; color: #940d0d; box-shadow: inset 0 0 0 2.5px #940d0d; }
+.brake-btn.on:hover:not(:disabled) { background: #fbeaea; }
 .brake-btn:disabled { opacity: 0.45; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px; color: var(--ink); }
 .switch-row span { display: flex; flex-direction: column; gap: 2px; }

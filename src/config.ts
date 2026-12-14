@@ -34,6 +34,7 @@ export function controlSourceLabel(src: string) {
   if (src === 'FISIK') return 'Tombol fisik';
   if (src === 'WEB') return 'Website (MQTT)';
   if (src === 'AUTO') return 'Mode otomatis';
+  if (src === 'LOKAL') return 'Hotspot lokal';
   if (src === 'SIM') return 'Simulator';
   return src;
 }
