@@ -205,7 +205,7 @@ ul { padding: 0; list-style: none; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .chip-btn { height: 26px; padding: 0 10px; border: 1.4px solid var(--teal); border-radius: 13px; background: var(--bg); color: var(--teal); font-size: 12px; font-weight: 500; }
 .chip-btn:hover { background: var(--teal-faint); }
-.chip-btn[aria-pressed='true'] { background: var(--teal); color: var(--bg); }
+.chip-btn[aria-pressed='true'], .chip-btn[aria-selected='true'] { background: var(--teal); color: var(--bg); }
 .chart { width: 100%; min-width: 0; }
 .chart .empty { height: 100%; display: grid; place-items: center; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); }
@@ -287,7 +287,38 @@ ul { padding: 0; list-style: none; }
 .ml-output li strong { width: 34px; text-align: right; font-size: 17.3px; font-weight: 600; }
 .ml-output .ml-info { align-items: center; }
 
+/* ---------- Evaluasi ML: tabel, heatmap, batang skor ---------- */
+.tbl-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.tbl td.mono, .tbl .mono { font-variant-numeric: tabular-nums; }
+.tbl tr.chosen td { background: var(--teal-faint); font-weight: 600; }
+.tag.inline { display: inline-block; min-width: 0; margin-left: 8px; padding: 1px 7px; vertical-align: 1px; color: var(--teal); }
+.score { display: grid; grid-template-columns: minmax(60px, 1fr) auto; align-items: center; gap: 8px; min-width: 150px; }
+.score .bar { height: 8px; }
+.cm { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 3px; font-size: 12px; }
+.cm-corner { font-size: 10.5px; color: var(--muted); align-self: end; padding: 4px 6px 4px 0; }
+.cm-head { color: var(--teal); font-weight: 600; text-align: center; padding: 4px; }
+.cm-head.row { text-align: right; align-self: center; padding-right: 8px; }
+.cm-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 58px; border-radius: 6px; }
+.cm-cell b { font-size: 17px; font-weight: 700; }
+.cm-cell small { font-size: 10.5px; opacity: 0.85; }
+.stack { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; background: var(--bg); }
+.stack span { min-width: 3px; }
+.link { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+
 /* ---------- Histori ---------- */
+.toolbar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.toolbar .chips { margin-left: 0; margin-right: auto; }
+.toolbar > .note { margin-right: auto; }
+.tbl.hist td { vertical-align: middle; color: var(--ink); }
+.date-cell { font-weight: 600; color: var(--teal) !important; white-space: nowrap; vertical-align: top !important; }
+.small { font-size: 11px; margin-top: 3px; }
+.link-btn { border: 0; background: none; padding: 2px 0; color: var(--teal); font-weight: 600; }
+.link-btn:disabled { color: var(--dim); cursor: default; }
+.tbl tr.sub td { background: var(--bg-2); }
+.changes { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; max-height: 180px; overflow: auto; }
+.log .chips .chip-btn { height: 30px; font-size: 12.5px; }
+
+/* ---------- Log event ---------- */
 .log { padding: 12px 21px 16px; color: var(--teal); }
 .log-title { font-size: 27.6px; font-weight: 600; }
 .filters { display: flex; gap: 10px; flex-wrap: wrap; }

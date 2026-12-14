@@ -16,7 +16,7 @@ export default function App() {
           <Route path="/" element={<><Topbar title="Dashboard Real-time" /><DashboardPage /></>} />
           <Route path="/sensor" element={<><Topbar title="Sensor & Perangkat" /><SensorPage /></>} />
           <Route path="/ml" element={<><Topbar title="Evaluasi Model Machine Learning" /><MlEvalPage /></>} />
-          <Route path="/history" element={<><Topbar title="Histori & Event" /><HistoryPage /></>} />
+          <Route path="/history" element={<><Topbar title="Histori ML, Rekaman & Event" /><HistoryPage /></>} />
           <Route path="/settings" element={<><Topbar title="Pengaturan" /><SettingsPage /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
