@@ -12,30 +12,38 @@ export const NAV_LINKS = [
   { to: '/sensor', label: 'Sensor', short: 'Sensor', icon: <IconSensor /> },
   { to: '/ml', label: 'Evaluasi ML', short: 'Model', icon: <IconModel /> },
   { to: '/history', label: 'Histori', short: 'Histori', icon: <IconHistory /> },
-  { to: '/settings', label: 'Pengaturan', short: 'Atur', icon: <IconSettings /> },
+  { to: '/settings', label: 'Pengaturan', short: 'Pengaturan', icon: <IconSettings /> },
 ];
 
 const KEY = 'smartwheel.sidebar.collapsed';
 
-const LINK_TEXT: Record<LinkState, string> = { off: 'Mati', connecting: 'Menyambung', ok: 'Terhubung', error: 'Error' };
+type Dot = 'ok' | 'warn' | 'bad' | 'off';
+const LINK: Record<LinkState, [string, Dot]> = {
+  off: ['Mati', 'off'], connecting: ['Menyambung', 'warn'], ok: ['Terhubung', 'ok'], error: ['Error', 'bad'],
+};
+
+function Row({ label, text, dot }: { label: string; text: string; dot: Dot }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd><span className={`live-dot ${dot}`} aria-hidden />{text}</dd>
+    </>
+  );
+}
 
 function DeviceSummary() {
   const source = useDashboard((s) => s.source);
   const link = useDashboard((s) => s.link);
   const uno = useDashboard((s) => s.live?.uno_online);
-  const { online } = useFreshness();
+  const { online, hasData } = useFreshness();
   const sim = source === 'simulator';
   return (
     <dl className="device-summary">
-      <div className="device-summary-title">Status Perangkat</div>
-      <dt>ESP32-S3</dt>
-      <dd><span className="chip">{online ? 'Online' : 'Offline'}</span></dd>
-      <dt>Sensor UNO</dt>
-      <dd><span className="chip">{!online || uno == null ? '—' : uno ? 'OK 10 Hz' : 'Putus'}</span></dd>
-      <dt>Firebase</dt>
-      <dd><span className="chip">{sim ? 'Simulasi' : LINK_TEXT[link.firebase]}</span></dd>
-      <dt>MQTT</dt>
-      <dd><span className="chip">{sim ? 'Simulasi' : LINK_TEXT[link.mqtt]}</span></dd>
+      <div className="device-summary-title">Status perangkat</div>
+      <Row label="ESP32-S3" text={online ? 'Online' : 'Offline'} dot={online ? 'ok' : hasData ? 'bad' : 'off'} />
+      <Row label="Sensor UNO" text={!online || uno == null ? '—' : uno ? '10 Hz' : 'Putus'} dot={!online || uno == null ? 'off' : uno ? 'ok' : 'bad'} />
+      <Row label="Firebase" text={sim ? 'Simulasi' : LINK[link.firebase][0]} dot={sim ? 'off' : LINK[link.firebase][1]} />
+      <Row label="MQTT" text={sim ? 'Simulasi' : LINK[link.mqtt][0]} dot={sim ? 'off' : LINK[link.mqtt][1]} />
     </dl>
   );
 }
