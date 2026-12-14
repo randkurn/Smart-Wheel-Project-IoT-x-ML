@@ -130,6 +130,17 @@ Website memakai `base: './'` dan HashRouter (`/#/kendali`), jadi refresh di hala
 Kalau ingin konfigurasi lain saat build, isi Settings → Secrets and variables → Actions → Variables
 dengan nama yang sama seperti di `.env.example` (`VITE_FIREBASE_DATABASE_URL`, `VITE_MQTT_URL`, dan seterusnya).
 
+### Deploy manual lewat branch `gh-pages`
+
+Pakai cara ini kalau GitHub Actions tidak bisa jalan di akunmu (misalnya akun terkunci karena billing).
+Pages → Source: **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`. Lalu setiap mau update:
+
+```bash
+npm run build
+cd dist && touch .nojekyll && git init -b gh-pages && git add -A && git commit -m "build"
+git push -f https://github.com/randkurn/Smart-Wheel-Project-IoT-x-ML.git gh-pages
+```
+
 ## Keamanan
 
 - API key Firebase web memang tampil di browser. Yang melindungi data adalah Security Rules. Batasi tulis ke
