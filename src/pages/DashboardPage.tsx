@@ -13,7 +13,6 @@ export default function DashboardPage() {
   const events = useDashboard((s) => s.events);
   return (
     <main className="content">
-      <SimulatorCard />
       <div className="dash">
         <div className="dash-left">
           <SurfaceCard />
@@ -29,6 +28,7 @@ export default function DashboardPage() {
         <LimiterCard />
         <TrendCard />
       </div>
+      <SimulatorCard />
     </main>
   );
 }

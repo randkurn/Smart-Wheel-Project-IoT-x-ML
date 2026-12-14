@@ -33,7 +33,7 @@ export default function Topbar({ title }: { title: string }) {
       <div className="topbar-status">
         {fb === 'error' && <Link to="/settings" className="badge bad" title={fbError}>Firebase bermasalah</Link>}
         {source === 'simulator' && <Link to="/settings" className="badge muted-badge" title="Data tiruan di browser, bukan dari alat">Simulator</Link>}
-        <span className="badge" title="device_id dari /wheelchair/live">{deviceId || '—'}</span>
+        {source !== 'simulator' && <span className="badge device" title="device_id dari /wheelchair/live">{deviceId || '—'}</span>}
         <span className={`badge${online ? '' : hasData ? ' bad' : ' warn'}`} role="status" title="Online selama uptime_ms ESP32-S3 masih berubah">
           {status}
         </span>

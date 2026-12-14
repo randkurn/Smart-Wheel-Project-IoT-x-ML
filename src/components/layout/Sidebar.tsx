@@ -7,12 +7,12 @@ import { useDashboard, type LinkState } from '../../data/store';
 import { useFreshness } from '../../hooks/useFreshness';
 
 export const NAV_LINKS = [
-  { to: '/', label: 'Dashboard', icon: <IconDashboard /> },
-  { to: '/kendali', label: 'Kendali', icon: <IconControl /> },
-  { to: '/sensor', label: 'Sensor', icon: <IconSensor /> },
-  { to: '/ml', label: 'Evaluasi ML', icon: <IconModel /> },
-  { to: '/history', label: 'Histori', icon: <IconHistory /> },
-  { to: '/settings', label: 'Pengaturan', icon: <IconSettings /> },
+  { to: '/', label: 'Dashboard', short: 'Beranda', icon: <IconDashboard /> },
+  { to: '/kendali', label: 'Kendali', short: 'Kendali', icon: <IconControl /> },
+  { to: '/sensor', label: 'Sensor', short: 'Sensor', icon: <IconSensor /> },
+  { to: '/ml', label: 'Evaluasi ML', short: 'Model', icon: <IconModel /> },
+  { to: '/history', label: 'Histori', short: 'Histori', icon: <IconHistory /> },
+  { to: '/settings', label: 'Pengaturan', short: 'Atur', icon: <IconSettings /> },
 ];
 
 const KEY = 'smartwheel.sidebar.collapsed';
@@ -61,6 +61,7 @@ export default function Sidebar() {
           <NavLink key={l.to} to={l.to} end title={l.label} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             <span className="nav-icon">{l.icon}</span>
             <span className="nav-label">{l.label}</span>
+            <span className="nav-short" aria-hidden>{l.short}</span>
           </NavLink>
         ))}
       </nav>
