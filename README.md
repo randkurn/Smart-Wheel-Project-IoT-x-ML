@@ -4,13 +4,13 @@ Website monitoring dan kendali untuk prototipe kursi roda mini SMART-WHEEL (UAS 
 ESP32-S3 menjalankan model Random Forest di alat, menulis hasilnya ke Firebase Realtime Database,
 dan website ini membaca hasil itu. Website tidak menjalankan model.
 
-Demo: https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/
+Demo: https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/
 
 ## Tautan
 
 | Apa | Tautan |
 |---|---|
-| Website (GitHub Pages) | https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/ |
+| Website (GitHub Pages) | https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/ |
 | Repositori | https://github.com/randkurn/Smart-Wheel-Project-IoT-x-ML |
 | Notebook training model (Colab) | https://colab.research.google.com/drive/1Q4uPFf-HIfhhcroqPcl_CnibUmRvBvVI?authuser=1#scrollTo=0b2aff6b |
 | Desain UI (Figma) | https://www.figma.com/design/3jsHfU9YIiZDpOq27E3KV6/Untitled?node-id=0-1&t=onJeTbobgwmHDc62-1 |
@@ -124,7 +124,7 @@ Workflow `.github/workflows/deploy.yml` membangun dan menerbitkan website setiap
 1. Buka repositori di GitHub → Settings → Pages.
 2. Pada Build and deployment → Source, pilih **GitHub Actions**.
 3. Push ke `main`, lalu pantau tab Actions. Setelah hijau, website tampil di
-   https://randkurn.github.io/Smart-Wheel-Project-IoT-x-ML/
+   https://randkurn.xyz/Smart-Wheel-Project-IoT-x-ML/
 
 Website memakai `base: './'` dan HashRouter (`/#/kendali`), jadi refresh di halaman mana pun tidak menghasilkan 404.
 Kalau ingin konfigurasi lain saat build, isi Settings → Secrets and variables → Actions → Variables
