@@ -337,6 +337,43 @@ ul { padding: 0; list-style: none; }
 .log-table td:first-child { padding-left: 10px; font-variant-numeric: tabular-nums; }
 .log-table td:not(:last-child) { width: 1px; white-space: nowrap; }
 
+/* ---------- Kendali ---------- */
+.banner { padding: 10px 16px; border-radius: 12px; background: var(--teal-faint); border: 1.5px solid var(--border); color: var(--ink); font-size: 13px; }
+.banner.warn { background: #fdf6e3; border-color: var(--warn); }
+.banner.bad { background: #fdecec; border-color: var(--bad); color: #7a1414; }
+.grid > .col { display: flex; flex-direction: column; gap: 16px; }
+.grid > .col > .card { height: auto; }
+.ctl { gap: 14px; }
+.ctl-pad-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0; }
+.pad.big { grid-template: repeat(3, 64px) / repeat(3, 96px); gap: 10px; margin: 6px 0 0; }
+.pad.big .pad-btn img { width: 52px; height: 52px; }
+.pad-btn.pressed { transform: scale(0.94); background: #0a6f66; }
+.center { text-align: center; }
+.joy { position: relative; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, var(--teal-faint) 0 60%, var(--teal-soft) 61% 100%); border: 2px solid var(--teal); touch-action: none; cursor: grab; display: grid; place-items: center; }
+.joy::before, .joy::after { content: ''; position: absolute; background: var(--border); }
+.joy::before { width: 2px; height: 70%; } .joy::after { height: 2px; width: 70%; }
+.joy.disabled { opacity: 0.4; cursor: not-allowed; }
+.joy-knob { position: relative; z-index: 1; width: 64px; height: 64px; border-radius: 50%; background: var(--teal); box-shadow: var(--shadow-raised); transition: transform 0.05s; }
+.ctl-auto { display: flex; flex-direction: column; gap: 12px; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; }
+.check input { width: 16px; height: 16px; accent-color: var(--teal); }
+.btn.big { min-height: 40px; padding: 6px 18px; font-size: 14px; }
+.brake-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 14px 18px; border: 0; border-radius: 14px; background: #940d0d; color: #fff; text-align: left; box-shadow: var(--shadow-raised); }
+.brake-btn b { font-size: 17px; font-weight: 700; }
+.brake-btn span { font-size: 12px; opacity: 0.85; }
+.brake-btn:hover:not(:disabled) { background: #7c0a0a; }
+.brake-btn.on { background: #fff; color: #940d0d; box-shadow: inset 0 0 0 2.5px #940d0d; }
+.brake-btn:disabled { opacity: 0.45; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px; color: var(--ink); }
+.switch-row span { display: flex; flex-direction: column; gap: 2px; }
+.switch-row small { font-size: 11.5px; color: var(--muted); }
+.switch { appearance: none; flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--track); position: relative; cursor: pointer; transition: background 0.2s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.switch:checked { background: var(--teal); }
+.switch:checked::after { transform: translateX(20px); }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }
+select.input { height: 30px; padding-block: 2px; }
+
 /* ---------- Pengaturan ---------- */
 .settings .card { padding: 10px 21px 14px; }
 .set-title { font-size: 20.7px; font-weight: 600; color: var(--teal); }

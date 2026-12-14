@@ -1,6 +1,5 @@
 // Kendali ringkas di dashboard: D-pad tahan-untuk-jalan, rem dinamo, dan mode otomatis.
 // Perintah dikirim lewat MQTT (cmd/drive, cmd/servo, cmd/auto). Kendali lengkap ada di halaman Kendali.
-import { useCallback, useEffect, useRef } from 'react';
 import down from '../../assets/arrow-down.png';
 import left from '../../assets/arrow-left.png';
 import right from '../../assets/arrow-right.png';
@@ -9,6 +8,7 @@ import { CONFIG } from '../../config';
 import { control } from '../../data/control';
 import { useDashboard } from '../../data/store';
 import { useControlPrefs } from '../../hooks/useControlPrefs';
+import { useDrive } from '../../hooks/useDrive';
 import type { DriveCmd } from '../../types/live';
 import Segmented from '../ui/Segmented';
 
@@ -33,34 +33,9 @@ export default function MovementCard() {
   const online = useDashboard((s) => s.online);
   const can = useCanControl();
   const [prefs, setPrefs] = useControlPrefs();
-  const holding = useRef<DriveCmd | null>(null);
+  const { press, release } = useDrive();
   const brake = d?.brake_manual ?? false;
   const manual = prefs.mode === 'manual';
-
-  // lepas tombol di mana pun / pindah tab / pindah halaman = STOP (firmware tidak punya timeout web)
-  const release = useCallback(() => {
-    if (!holding.current) return;
-    holding.current = null;
-    control.drive('STOP', 0);
-  }, []);
-  useEffect(() => {
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', release);
-    document.addEventListener('visibilitychange', release);
-    return () => {
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      window.removeEventListener('blur', release);
-      document.removeEventListener('visibilitychange', release);
-      release();
-    };
-  }, [release]);
-
-  const press = (cmd: DriveCmd) => {
-    holding.current = cmd;
-    control.drive(cmd, prefs.speed);
-  };
 
   const brakeBtn = (
     <button

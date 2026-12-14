@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import iconCollapse from '../../assets/sidebar-collapse.png';
 import iconExpand from '../../assets/sidebar-expand.png';
-import { IconDashboard, IconHistory, IconModel, IconSensor, IconSettings } from './icons';
+import { IconControl, IconDashboard, IconHistory, IconModel, IconSensor, IconSettings } from './icons';
 import { useDashboard, type LinkState } from '../../data/store';
 import { useFreshness } from '../../hooks/useFreshness';
 
 export const NAV_LINKS = [
   { to: '/', label: 'Dashboard', icon: <IconDashboard /> },
+  { to: '/kendali', label: 'Kendali', icon: <IconControl /> },
   { to: '/sensor', label: 'Sensor', icon: <IconSensor /> },
   { to: '/ml', label: 'Evaluasi ML', icon: <IconModel /> },
   { to: '/history', label: 'Histori', icon: <IconHistory /> },

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
+import ControlPage from './pages/ControlPage';
 import DashboardPage from './pages/DashboardPage';
 import HistoryPage from './pages/HistoryPage';
 import MlEvalPage from './pages/MlEvalPage';
@@ -14,6 +15,7 @@ export default function App() {
       <div className="main">
         <Routes>
           <Route path="/" element={<><Topbar title="Dashboard Real-time" /><DashboardPage /></>} />
+          <Route path="/kendali" element={<><Topbar title="Kendali Kursi Roda" /><ControlPage /></>} />
           <Route path="/sensor" element={<><Topbar title="Sensor & Perangkat" /><SensorPage /></>} />
           <Route path="/ml" element={<><Topbar title="Evaluasi Model Machine Learning" /><MlEvalPage /></>} />
           <Route path="/history" element={<><Topbar title="Histori ML, Rekaman & Event" /><HistoryPage /></>} />
