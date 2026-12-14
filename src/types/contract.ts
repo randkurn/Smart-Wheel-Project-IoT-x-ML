@@ -9,6 +9,21 @@ export type ToFZone = 'AMAN' | 'WASPADA' | 'BERHENTI' | 'INVALID';
 export type DeviceMode = 'NORMAL' | 'PROTEKSI' | 'E_STOP';
 export type Severity = 'info' | 'warning' | 'critical';
 
+/**
+ * Fitur sensor mentah per jendela (opsional di payload telemetri, di `features` atau di level atas).
+ * Field IMU & encoder yang tidak dikirim dihitung dashboard; `tof_*_std` hanya dari perangkat.
+ */
+export interface RawFeatures {
+  tof_kiri_std: number; // mm
+  tof_kanan_std: number; // mm
+  ax_std: number; // LSB
+  ay_std: number; // LSB
+  az_std: number; // LSB
+  pitch_mean: number; // °
+  roll_mean: number; // °
+  enc_speed_avg: number;
+}
+
 /** smartwheel/telemetry/raw (sudah di-downsample bridge ke >= 5 Hz) */
 export interface Telemetry {
   device_id: string;
@@ -26,6 +41,8 @@ export interface Telemetry {
   sensor_ok: boolean;
   /** Dihitung bridge dari IMU 100 Hz, jendela 1 s */
   vib: { rms: number; peak: number; window_ms: number };
+  /** Fitur yang sudah dihitung perangkat/bridge (bila ada) */
+  features?: Partial<RawFeatures>;
 }
 
 /** smartwheel/prediction — diisi tim ML (sekarang dummy simulator) */

@@ -5,7 +5,7 @@
  */
 import { zoneFromMm } from '../config';
 import type {
-  ControlStatus, DeviceEvent, Prediction, SeatStatus, Telemetry, TerrainClass,
+  ControlStatus, DeviceEvent, Prediction, RawFeatures, SeatStatus, Telemetry, TerrainClass,
 } from '../types/contract';
 
 type Raw = Record<string, unknown>;
@@ -26,6 +26,21 @@ export class VibrationWindow {
     const peak = Math.max(...this.buf.map((s) => Math.abs(s.dyn)));
     return { rms, peak, window_ms: 1000 };
   }
+}
+
+const FEATURE_KEYS: (keyof RawFeatures)[] = [
+  'tof_kiri_std', 'tof_kanan_std', 'ax_std', 'ay_std', 'az_std', 'pitch_mean', 'roll_mean', 'enc_speed_avg',
+];
+
+/** Ambil fitur dari `features: {...}` atau langsung di level atas payload. */
+function toFeatures(r: Raw): Partial<RawFeatures> | undefined {
+  const src = { ...r, ...((r.features as Raw | undefined) ?? {}) };
+  const out: Partial<RawFeatures> = {};
+  for (const k of FEATURE_KEYS) {
+    const v = src[k];
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function toTelemetry(r: Raw, deviceId: string, vib?: VibrationWindow): Telemetry {
@@ -56,6 +71,7 @@ export function toTelemetry(r: Raw, deviceId: string, vib?: VibrationWindow): Te
     vib: v
       ? { rms: num(v.rms), peak: num(v.peak), window_ms: num(v.window_ms, 1000) }
       : vib?.value() ?? { rms: 0, peak: 0, window_ms: 1000 },
+    features: toFeatures(r),
   };
 }
 

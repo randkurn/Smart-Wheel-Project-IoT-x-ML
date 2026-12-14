@@ -1,6 +1,5 @@
 // Halaman Setting — sumber data, koneksi alat (MQTT), database (Firebase), dan cek koneksi.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import Card from '../components/Card';
 import { startDataSource } from '../data';
 import { testFirebase, testMqtt, type TestStep } from '../data/connectionTest';
 import { useDashboard } from '../data/store';
@@ -12,16 +11,15 @@ import {
 
 const SOURCES: { id: DataSourceKind; name: string; desc: string }[] = [
   { id: 'simulator', name: 'Simulator', desc: 'Data tiruan di browser. Untuk pengembangan tanpa alat.' },
-  { id: 'mqtt', name: 'Alat (MQTT langsung)', desc: 'Subscribe ke broker lewat WebSocket. Paling real-time, untuk demo di jaringan lokal.' },
-  { id: 'firebase', name: 'Database (Firebase)', desc: 'Membaca data yang ditulis bridge ke Realtime Database. Bisa diakses dari mana saja.' },
+  { id: 'mqtt', name: 'MQTT', desc: 'Subscribe ke broker lewat WebSocket. Paling real-time, untuk demo di jaringan lokal.' },
+  { id: 'firebase', name: 'Firebase', desc: 'Membaca data yang ditulis bridge ke Realtime Database. Bisa diakses dari mana saja.' },
 ];
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label, hint, note, children }: { label: string; hint?: string; note?: string; children: ReactNode }) {
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
+    <label className="field" title={hint}>
+      <span className="field-label">{label}{note && <small>{note}</small>}</span>
       {children}
-      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
 }
@@ -67,17 +65,20 @@ function ActiveStatus() {
   const { ageMs, dataStale, offline } = useFreshness();
   const name = SOURCES.find((s) => s.id === conn.source)?.name ?? conn.source;
   const linkUp = conn.source === 'simulator' ? true : conn.source === 'mqtt' ? conn.mqtt : conn.firebase;
+  const linkName = { simulator: 'Simulator', mqtt: 'Broker', firebase: 'Database' }[conn.source];
   return (
-    <Card title="Koneksi aktif" subtitle="Status sumber data yang sedang dipakai dashboard">
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span className="pill info">{name}</span>
-        <span className={`pill ${linkUp ? 'ok' : 'bad'}`}><span className="dot" />{conn.source === 'firebase' ? 'Database' : conn.source === 'mqtt' ? 'Broker' : 'Simulator'} {linkUp ? 'terhubung' : 'terputus'}</span>
-        <span className={`pill ${offline ? 'bad' : dataStale ? 'warn' : 'ok'}`}>
-          <span className="dot" />{ageMs == null ? 'Belum ada data' : `Data terakhir ${(Math.max(0, ageMs) / 1000).toFixed(1)} s lalu`}
+    <section className="card active-conn">
+      <h2 className="set-title">Koneksi Aktif</h2>
+      <p>Status sumber data yang sedang dipakai dashboard</p>
+      <div className="btn-row">
+        <span className="chip">{name}</span>
+        <span className={`chip ${linkUp ? 'ok' : 'bad'}`}>{linkName} {linkUp ? 'terhubung' : 'terputus'}</span>
+        <span className={`chip ${offline ? 'bad' : dataStale ? 'warn' : 'ok'}`}>
+          {ageMs == null ? 'Belum ada data' : `Data terakhir ${(Math.max(0, ageMs) / 1000).toFixed(1)} detik lalu`}
         </span>
       </div>
       {conn.error && <div className="alert">{conn.error}</div>}
-    </Card>
+    </section>
   );
 }
 
@@ -116,128 +117,103 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="content">
-      <div className="grid">
-        <div className="span-12"><ActiveStatus /></div>
+    <main className="content settings">
+      <ActiveStatus />
 
-        <div className="span-12">
-          <Card title="Sumber data" subtitle="Dari mana dashboard membaca data">
-            <div className="source-grid">
-              {SOURCES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`source-opt${draft.source === s.id ? ' active' : ''}`}
-                  onClick={() => setDraft((d) => ({ ...d, source: s.id }))}
-                >
-                  <span className="radio" />
-                  <span>
-                    <span style={{ fontWeight: 650, display: 'block' }}>{s.name}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>{s.desc}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <Field label="Device ID" hint="Harus sama dengan device_id yang dikirim ESP32 dan path di Firebase">
-              <input className="input mono" value={draft.deviceId} onChange={(e) => setDraft((d) => ({ ...d, deviceId: e.target.value }))} />
-            </Field>
-          </Card>
+      <section className="card">
+        <h2 className="set-title">Sumber Data</h2>
+        <p className="set-sub">Dari mana dashboard membaca data</p>
+        <div className="source-grid" role="radiogroup" aria-label="Sumber data">
+          {SOURCES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={draft.source === s.id}
+              className="source-opt"
+              onClick={() => setDraft((d) => ({ ...d, source: s.id }))}
+            >
+              <b>{s.name}</b>
+              <span>{s.desc}</span>
+            </button>
+          ))}
         </div>
+        <label className="field inline" title="Harus sama dengan device_id yang dikirim ESP32 dan path di Firebase">
+          <span className="field-label">Device ID</span>
+          <input className="input" placeholder="Masukkan Device ID" value={draft.deviceId} onChange={(e) => setDraft((d) => ({ ...d, deviceId: e.target.value }))} />
+        </label>
+      </section>
 
-        <div className="span-6">
-          <Card
-            title="Koneksi alat · MQTT"
-            subtitle="Broker yang menerima telemetri ESP32"
-            right={draft.source === 'mqtt' && <span className="pill info">dipakai</span>}
-          >
-            <Field label="URL broker (WebSocket)" hint="Browser hanya bisa MQTT lewat WebSocket, mis. ws://192.168.1.10:9001 atau wss://…:8884/mqtt">
-              <input className="input mono" placeholder="ws://192.168.1.10:9001" value={draft.mqtt.url} onChange={(e) => setMqtt({ url: e.target.value })} />
-            </Field>
-            <div className="field-row">
-              <Field label="Username">
-                <input className="input" autoComplete="off" value={draft.mqtt.username} onChange={(e) => setMqtt({ username: e.target.value })} />
-              </Field>
-              <Field label="Password">
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="input" type={showPass ? 'text' : 'password'} autoComplete="new-password" value={draft.mqtt.password} onChange={(e) => setMqtt({ password: e.target.value })} />
-                  <button type="button" className="btn" onClick={() => setShowPass((v) => !v)}>{showPass ? 'Sembunyi' : 'Lihat'}</button>
-                </div>
-              </Field>
+      <div className="set-cols">
+        <section className="card">
+          <h2 className="set-title">Koneksi Alat · MQTT</h2>
+          <Field label="URL Broker (WebSocket)" hint="Browser hanya bisa MQTT lewat WebSocket, mis. ws://192.168.1.10:9001 atau wss://…:8884/mqtt">
+            <input className="input" placeholder="ws://192.168.1.10:9001" value={draft.mqtt.url} onChange={(e) => setMqtt({ url: e.target.value })} />
+          </Field>
+          <Field label="Username">
+            <input className="input" autoComplete="off" placeholder="Kosongkan jika broker tanpa login" value={draft.mqtt.username} onChange={(e) => setMqtt({ username: e.target.value })} />
+          </Field>
+          <Field label="Password">
+            <div className="input-row">
+              <input className="input" type={showPass ? 'text' : 'password'} autoComplete="new-password" placeholder="Masukkan password" value={draft.mqtt.password} onChange={(e) => setMqtt({ password: e.target.value })} />
+              <button type="button" className="btn pill-btn" onClick={() => setShowPass((v) => !v)}>{showPass ? 'Sembunyi' : 'Lihat'}</button>
             </div>
-            <div className="field-row">
-              <Field label="Prefix topik">
-                <input className="input mono" value={draft.mqtt.topicPrefix} onChange={(e) => setMqtt({ topicPrefix: e.target.value })} />
-              </Field>
-              <Field label="Client ID" hint="Kosongkan untuk acak">
-                <input className="input mono" placeholder="otomatis" value={draft.mqtt.clientId} onChange={(e) => setMqtt({ clientId: e.target.value })} />
-              </Field>
-            </div>
-            <div className="topic-list mono">
-              {Object.entries(t).map(([k, v]) => <div key={k}><span className="dim">{k.padEnd(10)}</span> {v}</div>)}
-            </div>
-            <div className="dim" style={{ fontSize: 12 }}>
-              Kredensial disimpan hanya di browser ini. Pakai akun broker yang hanya boleh subscribe.
-            </div>
-            <div>
-              <button type="button" className="btn primary" disabled={running !== null} onClick={runMqtt}>Cek koneksi MQTT</button>
-            </div>
-            <TestResult steps={mqttRes} running={running === 'mqtt'} />
-          </Card>
-        </div>
-
-        <div className="span-6">
-          <Card
-            title="Database · Firebase"
-            subtitle="Realtime Database yang diisi bridge"
-            right={draft.source === 'firebase' && <span className="pill info">dipakai</span>}
-          >
-            <Field label="Tempel firebaseConfig (opsional)" hint="Salin dari Firebase console → Project settings → Your apps, lalu klik Isi otomatis">
-              <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                <textarea className="input mono" rows={2} placeholder='apiKey: "…", databaseURL: "…", …' value={snippet} onChange={(e) => setSnippet(e.target.value)} />
-                <button type="button" className="btn" disabled={!snippet.trim()} onClick={() => { setFb(parseFirebaseSnippet(snippet)); setSnippet(''); }}>Isi otomatis</button>
-              </div>
-            </Field>
-            <Field label="databaseURL *">
-              <input className="input mono" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" value={draft.firebase.databaseURL} onChange={(e) => setFb({ databaseURL: e.target.value })} />
-            </Field>
-            <div className="field-row">
-              <Field label="apiKey *">
-                <input className="input mono" autoComplete="off" value={draft.firebase.apiKey} onChange={(e) => setFb({ apiKey: e.target.value })} />
-              </Field>
-              <Field label="projectId *">
-                <input className="input mono" value={draft.firebase.projectId} onChange={(e) => setFb({ projectId: e.target.value })} />
-              </Field>
-            </div>
-            <div className="field-row">
-              <Field label="authDomain">
-                <input className="input mono" value={draft.firebase.authDomain} onChange={(e) => setFb({ authDomain: e.target.value })} />
-              </Field>
-              <Field label="appId">
-                <input className="input mono" value={draft.firebase.appId} onChange={(e) => setFb({ appId: e.target.value })} />
-              </Field>
-            </div>
-            <Field label="Root path data" hint={`Dashboard membaca /${draft.firebase.rootPath || 'devices'}/${draft.deviceId}/telemetry/latest, …/prediction/latest, …/events`}>
-              <input className="input mono" value={draft.firebase.rootPath} onChange={(e) => setFb({ rootPath: e.target.value })} />
-            </Field>
-            <div>
-              <button type="button" className="btn primary" disabled={running !== null} onClick={runFb}>Cek koneksi database</button>
-            </div>
-            <TestResult steps={fbRes} running={running === 'firebase'} />
-          </Card>
-        </div>
-
-        <div className="span-12">
-          <div className="save-bar">
-            <span className="muted">
-              {flash || (dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua pengaturan tersimpan.')}
-            </span>
-            <div className="spacer" />
-            <button type="button" className="btn" onClick={() => { if (confirm('Kembalikan semua pengaturan ke nilai default (.env)?')) { resetSettings(); startDataSource(DEFAULT_SETTINGS); } }}>Reset ke default</button>
-            <button type="button" className="btn" disabled={!dirty} onClick={() => setDraft(saved)}>Batalkan</button>
-            <button type="button" className="btn primary" disabled={!dirty} onClick={apply}>Simpan &amp; terapkan</button>
+          </Field>
+          <Field label="Prefix Topik">
+            <input className="input" placeholder="smartwheel" value={draft.mqtt.topicPrefix} onChange={(e) => setMqtt({ topicPrefix: e.target.value })} />
+          </Field>
+          <Field label="Client ID" note="kosongkan untuk dibuat sistem">
+            <input className="input" placeholder="otomatis" value={draft.mqtt.clientId} onChange={(e) => setMqtt({ clientId: e.target.value })} />
+          </Field>
+          <dl className="topic-list">
+            {Object.entries(t).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+          <p className="set-note">Kredensial disimpan hanya di browser ini. Pakai akun broker yang hanya boleh subscribe.</p>
+          <div>
+            <button type="button" className="btn test" disabled={running !== null} onClick={runMqtt}>Cek koneksi MQTT</button>
           </div>
-        </div>
+          <TestResult steps={mqttRes} running={running === 'mqtt'} />
+        </section>
+
+        <section className="card">
+          <h2 className="set-title">Database · Firebase</h2>
+          <Field label="Tempel firebaseConfig (opsional)" hint="Salin dari Firebase console → Project settings → Your apps, lalu klik Isi otomatis">
+            <div className="input-row">
+              <textarea className="input" rows={1} placeholder="Tempel firebaseConfig di sini" value={snippet} onChange={(e) => setSnippet(e.target.value)} />
+              <button type="button" className="btn pill-btn" disabled={!snippet.trim()} onClick={() => { setFb(parseFirebaseSnippet(snippet)); setSnippet(''); }}>Isi otomatis</button>
+            </div>
+          </Field>
+          <Field label="databaseURL *" note="otomatis dari config">
+            <input className="input" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" value={draft.firebase.databaseURL} onChange={(e) => setFb({ databaseURL: e.target.value })} />
+          </Field>
+          <Field label="apiKey *" note="otomatis dari config">
+            <input className="input" autoComplete="off" placeholder="apiKey dari Firebase" value={draft.firebase.apiKey} onChange={(e) => setFb({ apiKey: e.target.value })} />
+          </Field>
+          <Field label="projectId *" note="otomatis dari config">
+            <input className="input" placeholder="ID project" value={draft.firebase.projectId} onChange={(e) => setFb({ projectId: e.target.value })} />
+          </Field>
+          <Field label="authDomain" note="otomatis dari config">
+            <input className="input" placeholder="ID project.firebaseapp.com" value={draft.firebase.authDomain} onChange={(e) => setFb({ authDomain: e.target.value })} />
+          </Field>
+          <Field label="appId" note="otomatis dari config">
+            <input className="input" placeholder="appId dari Firebase" value={draft.firebase.appId} onChange={(e) => setFb({ appId: e.target.value })} />
+          </Field>
+          <Field label="Root path data" hint={`Dashboard membaca /${draft.firebase.rootPath || 'devices'}/${draft.deviceId}/telemetry/latest, …/prediction/latest, …/events`}>
+            <input className="input" placeholder="devices" value={draft.firebase.rootPath} onChange={(e) => setFb({ rootPath: e.target.value })} />
+          </Field>
+          <div>
+            <button type="button" className="btn test" disabled={running !== null} onClick={runFb}>Cek koneksi database</button>
+          </div>
+          <TestResult steps={fbRes} running={running === 'firebase'} />
+        </section>
       </div>
-    </div>
+
+      <div className={`card save-bar${dirty ? ' dirty' : ''}`}>
+        <span role="status">{flash || (dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua pengaturan tersimpan.')}</span>
+        <button type="button" className="btn" onClick={() => { if (confirm('Kembalikan semua pengaturan ke nilai default (.env)?')) { resetSettings(); startDataSource(DEFAULT_SETTINGS); } }}>Reset ke default</button>
+        <button type="button" className="btn" disabled={!dirty} onClick={() => setDraft(saved)}>Batalkan</button>
+        <button type="button" className="btn primary" disabled={!dirty} onClick={apply}>Simpan &amp; terapkan</button>
+      </div>
+    </main>
   );
 }

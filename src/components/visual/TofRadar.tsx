@@ -58,19 +58,19 @@ export default function TofRadar() {
           const [lx, ly] = polar(SPAN + 4, r);
           return (
             <g key={mm}>
-              <path d={`M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`} fill="none" stroke="#2a3547" />
+              <path d={`M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`} fill="none" stroke="#9fcac5" />
               <text x={lx} y={ly} fontSize="8" fill="#5d6b80" textAnchor="start">{mm >= 1000 ? `${mm / 1000} m` : `${mm / 10} cm`}</text>
             </g>
           );
         })}
         {[-60, -30, 0, 30, 60].map((d) => {
           const [x, y] = polar(d, R);
-          return <line key={d} x1={CX} y1={CY} x2={x} y2={y} stroke="#2a3547" strokeDasharray={d === 0 ? undefined : '2 3'} />;
+          return <line key={d} x1={CX} y1={CY} x2={x} y2={y} stroke="#9fcac5" strokeDasharray={d === 0 ? undefined : '2 3'} />;
         })}
         {/* garis sweep */}
         {t?.tof_angle_deg != null && (() => {
           const [x, y] = polar(angle, R);
-          return <line x1={CX} y1={CY} x2={x} y2={y} stroke="#38bdf8" strokeWidth="1.5" opacity="0.8" />;
+          return <line x1={CX} y1={CY} x2={x} y2={y} stroke="#0d9488" strokeWidth="1.5" opacity="0.8" />;
         })()}
         {/* titik deteksi, memudar sesuai umur */}
         {sweep.map((p) => {
@@ -85,7 +85,7 @@ export default function TofRadar() {
           );
         })}
         {/* kursi roda */}
-        <rect x={CX - 12} y={CY - 4} width="24" height="16" rx="3" fill="#cbd5e1" />
+        <rect x={CX - 12} y={CY - 4} width="24" height="16" rx="3" fill="#64748b" />
         <rect x={CX - 9} y={CY - 8} width="18" height="5" rx="2" fill="#4fb3a3" />
       </svg>
 

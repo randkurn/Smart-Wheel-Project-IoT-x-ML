@@ -27,11 +27,20 @@ export interface SimControls {
   paused: boolean;
   estop: boolean;
   terrainOverride: TerrainClass | null;
+  /** 'auto' = lintasan simulasi berjalan sendiri; 'manual' = dari tombol Kendali Pergerakan */
+  driveMode: 'auto' | 'manual';
+  /** Perintah manual -1..1 (t = maju/mundur, r = belok kanan/kiri) */
+  drive: { t: number; r: number };
+  /** Batas kecepatan mode manual */
+  maxRpm: number;
 }
 
 export class TelemetrySimulator implements DataSource {
   readonly kind = 'simulator' as const;
-  controls: SimControls = { paused: false, estop: false, terrainOverride: null };
+  controls: SimControls = {
+    paused: false, estop: false, terrainOverride: null,
+    driveMode: 'auto', drive: { t: 0, r: 0 }, maxRpm: 72,
+  };
 
   private sink: DataSink | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -40,6 +49,8 @@ export class TelemetrySimulator implements DataSource {
   private rpmR = 0;
   private lastAvgRpm = 0;
   private vibWin: number[] = [];
+  private tofStdL = 3;
+  private tofStdR = 3;
   private servoAngle = -60;
   private servoDir = 1;
   private frontMin = Infinity;
@@ -80,6 +91,17 @@ export class TelemetrySimulator implements DataSource {
   }
   setTerrain(t: TerrainClass | null) {
     this.controls.terrainOverride = t;
+  }
+
+  setDriveMode(m: SimControls['driveMode']) {
+    this.controls.driveMode = m;
+    this.controls.drive = { t: 0, r: 0 };
+  }
+  setDrive(t: number, r: number) {
+    this.controls.drive = { t, r };
+  }
+  setMaxRpm(rpm: number) {
+    this.controls.maxRpm = rpm;
   }
 
   private emitEvent(severity: Severity, type: string, message: string) {
@@ -127,6 +149,14 @@ export class TelemetrySimulator implements DataSource {
     };
   }
 
+  /** Gejolak ToF kiri/kanan (tiruan): makin kasar lintasan, makin besar std jaraknya. */
+  private tofStd(terrain: TerrainClass) {
+    const target = { NORMAL: 3, BERGELOMBANG: 12, BERLUBANG: 24 }[terrain];
+    this.tofStdL += (target - this.tofStdL) * 0.15 + gauss() * 0.4;
+    this.tofStdR += (target * 1.15 - this.tofStdR) * 0.15 + gauss() * 0.4;
+    return { tof_kiri_std: +Math.max(0, this.tofStdL).toFixed(2), tof_kanan_std: +Math.max(0, this.tofStdR).toFixed(2) };
+  }
+
   /** Lingkungan ToF: dinding samping + objek yang mendekat dari depan secara periodik. */
   private tofRead(angle: number): number | null {
     if (Math.random() < 0.01) return null; // pembacaan invalid sesekali
@@ -165,15 +195,18 @@ export class TelemetrySimulator implements DataSource {
     }
 
     // --- Kendali: joystick -> mixing diferensial -> cap medan & keselamatan
-    const T = 0.75 + 0.25 * Math.sin(this.tSim * 0.3);
-    const R = 0.35 * Math.sin(this.tSim * 0.17);
+    const manual = this.controls.driveMode === 'manual';
+    const limit = this.controls.maxRpm / CONFIG.maxRpm;
+    const T = manual ? this.controls.drive.t * limit : 0.75 + 0.25 * Math.sin(this.tSim * 0.3);
+    const R = manual ? this.controls.drive.r * limit : 0.35 * Math.sin(this.tSim * 0.17);
     let uL = T + R;
     let uR = T - R;
     const n = Math.max(1, Math.abs(uL), Math.abs(uR));
     uL /= n;
     uR /= n;
 
-    const obstacleStop = this.frontMin <= CONFIG.tof.stopMm;
+    // hambatan depan hanya menghentikan gerak maju; mundur & belok di tempat tetap boleh
+    const obstacleStop = this.frontMin <= CONFIG.tof.stopMm && T > 0;
     let cap: number = CONFIG.speedCapPct[this.predTerrain];
     let mode: DeviceMode = 'NORMAL';
     if (this.controls.estop) {
@@ -241,6 +274,7 @@ export class TelemetrySimulator implements DataSource {
       tof_angle_deg: this.servoAngle,
       sensor_ok: true,
       vib: { rms: +rms.toFixed(3), peak: +peak.toFixed(3), window_ms: 1000 },
+      features: this.tofStd(terrain),
     });
 
     // --- Dudukan (FSR): episode ketidakseimbangan berkala

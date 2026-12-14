@@ -54,14 +54,14 @@ export default function MotorSpeedCard() {
                 <YAxis domain={[0, CONFIG.maxRpm]} tick={{ fontSize: 10, fill: '#5d6b80' }} />
                 <Tooltip formatter={(v: number) => v.toFixed(1)} labelFormatter={(l: number) => `t = ${l.toFixed(1)} s`} />
                 <Line dataKey="targetL" name="Target L" stroke="#64748b" strokeDasharray="4 3" dot={false} isAnimationActive={false} />
-                <Line dataKey="left" name="Aktual L" stroke="#38bdf8" dot={false} isAnimationActive={false} strokeWidth={2} />
-                <Line dataKey="right" name="Aktual R" stroke="#a78bfa" dot={false} isAnimationActive={false} strokeWidth={2} />
+                <Line dataKey="left" name="Aktual L" stroke="#0d9488" dot={false} isAnimationActive={false} strokeWidth={2} />
+                <Line dataKey="right" name="Aktual R" stroke="#7c3aed" dot={false} isAnimationActive={false} strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </div>
           <div className="dim" style={{ fontSize: 11 }}>
-            <span style={{ color: '#38bdf8' }}>━</span> kiri &nbsp;
-            <span style={{ color: '#a78bfa' }}>━</span> kanan &nbsp;
+            <span style={{ color: '#0d9488' }}>━</span> kiri &nbsp;
+            <span style={{ color: '#7c3aed' }}>━</span> kanan &nbsp;
             <span style={{ color: '#64748b' }}>┅</span> target kiri &nbsp;· 15 s terakhir
           </div>
         </>

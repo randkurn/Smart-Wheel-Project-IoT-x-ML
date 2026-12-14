@@ -4,6 +4,7 @@ import { getSettings } from '../settings';
 import type {
   ConnectionStatus, ControlStatus, DeviceEvent, ModelInfo, Prediction, SeatStatus, Telemetry,
 } from '../types/contract';
+import { computeRawFeatures, type FeaturePoint } from './features';
 import type { DataSink } from './source';
 
 export interface AccelPoint { t: number; ax: number; ay: number; az: number }
@@ -22,6 +23,8 @@ export interface DashboardState {
   accelHistory: AccelPoint[];
   vibHistory: VibPoint[];
   rpmHistory: RpmPoint[];
+  /** Fitur sensor per paket (panel Data Fitur) */
+  featureHistory: FeaturePoint[];
   /** Titik sweep ToF terbaru per sudut (untuk radar) */
   tofSweep: TofPoint[];
   /** Waktu terima paket terakhir (jam browser) — dasar status online/stale */
@@ -42,6 +45,7 @@ const initialState = (): DashboardState => ({
   accelHistory: [],
   vibHistory: [],
   rpmHistory: [],
+  featureHistory: [],
   tofSweep: [],
   lastRxAt: null,
 });
@@ -73,14 +77,19 @@ export const sink: DataSink = {
         : [...state.tofSweep.filter((p) => Math.abs(p.angle - t.tof_angle_deg!) > 1 && t.timestamp_ms - p.t < 4000),
            { angle: t.tof_angle_deg, mm: t.tof_ok ? t.tof_mm : null, t: t.timestamp_ms }];
     const c = state.control;
+    const accelHistory = push(state.accelHistory, { t: t.timestamp_ms, ax: t.imu.ax, ay: t.imu.ay, az: t.imu.az });
+    const rpmHistory = push(state.rpmHistory, {
+      t: t.timestamp_ms, left: t.rpm_left, right: t.rpm_right,
+      targetL: c?.target_rpm_l ?? 0, targetR: c?.target_rpm_r ?? 0,
+    });
     set({
       telemetry: t,
       lastRxAt: Date.now(),
-      accelHistory: push(state.accelHistory, { t: t.timestamp_ms, ax: t.imu.ax, ay: t.imu.ay, az: t.imu.az }),
+      accelHistory,
       vibHistory: push(state.vibHistory, { t: t.timestamp_ms, rms: t.vib.rms, peak: t.vib.peak }),
-      rpmHistory: push(state.rpmHistory, {
-        t: t.timestamp_ms, left: t.rpm_left, right: t.rpm_right,
-        targetL: c?.target_rpm_l ?? 0, targetR: c?.target_rpm_r ?? 0,
+      rpmHistory,
+      featureHistory: push(state.featureHistory, {
+        t: t.timestamp_ms, ...computeRawFeatures(accelHistory, rpmHistory, t),
       }),
       tofSweep,
     });

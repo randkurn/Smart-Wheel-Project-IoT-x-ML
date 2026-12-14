@@ -178,13 +178,13 @@ export default function Wheelchair3D() {
       stale={t != null && dataStale}
       right={<span className="pill" style={{ color, borderColor: color }}><span className="dot" />{c?.mode?.replace('_', '-') ?? '—'}</span>}
     >
-      <div style={{ height: 260, borderRadius: 10, overflow: 'hidden', background: 'radial-gradient(circle at 50% 40%, #273246, #141a24)' }}>
+      <div style={{ height: 260, borderRadius: 10, overflow: 'hidden', background: 'radial-gradient(circle at 50% 40%, #0f8278, #042e2a)' }}>
         <Canvas shadows camera={{ position: [0.55, 0.42, 0.62], fov: 40 }} dpr={[1, 2]}>
           <Suspense fallback={null}>
             <ambientLight intensity={0.55} />
             <directionalLight position={[1, 2, 1]} intensity={1.2} castShadow />
             <directionalLight position={[-1, 1, -1]} intensity={0.35} />
-            <gridHelper args={[1.4, 28, '#3b475c', '#263042']} />
+            <gridHelper args={[1.4, 28, '#3aa69b', '#14655d']} />
             <Chair live={live} />
             <OrbitControls target={[0, 0.17, 0]} enablePan={false} minDistance={0.4} maxDistance={1.8} />
           </Suspense>

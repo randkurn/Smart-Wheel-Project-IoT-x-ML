@@ -27,7 +27,7 @@ function SeatMap() {
           const r = v / total;
           const hot = Math.abs(r - 0.25) > 0.07;
           return (
-            <div key={i} className="stat" style={{ padding: '6px 9px', borderColor: hot ? 'var(--warn)' : undefined, background: `rgba(56,189,248,${r * 0.6})` }}>
+            <div key={i} className="stat" style={{ padding: '6px 9px', borderColor: hot ? 'var(--warn)' : undefined, background: `rgba(13,148,136,${r * 0.6})` }}>
               <div className="label">{names[i]}</div>
               <div className="mono" style={{ fontWeight: 700 }}>{(r * 100).toFixed(0)}%</div>
             </div>

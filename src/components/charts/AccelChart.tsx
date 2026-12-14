@@ -7,9 +7,9 @@ import { useFreshness } from '../../hooks/useFreshness';
 import Card from '../Card';
 
 const AXES = [
-  { key: 'ax', label: 'aX', color: 'var(--x)', hex: '#f87171' },
-  { key: 'ay', label: 'aY', color: 'var(--y)', hex: '#4ade80' },
-  { key: 'az', label: 'aZ', color: 'var(--z)', hex: '#60a5fa' },
+  { key: 'ax', label: 'aX', color: 'var(--x)', hex: '#d92828' },
+  { key: 'ay', label: 'aY', color: 'var(--y)', hex: '#107441' },
+  { key: 'az', label: 'aZ', color: 'var(--z)', hex: '#2563eb' },
 ] as const;
 
 export default function AccelChart() {
@@ -56,7 +56,7 @@ export default function AccelChart() {
           <div style={{ height: 240 }}>
             <ResponsiveContainer>
               <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="#2a3547" strokeDasharray="3 3" />
+                <CartesianGrid stroke="#cfe3e0" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="s" type="number" domain={['dataMin', 'dataMax']}
                   tickFormatter={(v: number) => `${v.toFixed(0)}s`} tick={{ fontSize: 10, fill: '#5d6b80' }}
